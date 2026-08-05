@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { createClient } from '@/lib/supabase/client';
 import { INITIAL_UMKMS, INITIAL_PRODUCTS } from '@/lib/dummy-data';
 import { UmkmCommodity, Product } from '@/lib/types';
 import CommodityModal from '@/components/admin/CommodityModal';
@@ -14,15 +15,15 @@ import {
   MapPin,
   ShoppingBag,
   LogOut,
-  Layers,
   Store,
-  CheckCircle,
-  Sparkles,
+  Loader2,
+  UserCheck,
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
   const router = useRouter();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const [userEmail, setUserEmail] = useState<string>('');
 
   const [umkms, setUmkms] = useState<UmkmCommodity[]>(INITIAL_UMKMS);
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
@@ -37,21 +38,42 @@ export default function AdminDashboardPage() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const auth = localStorage.getItem('admin_authenticated');
-      if (auth === 'true') {
-        setIsAuthenticated(true);
-      } else {
+    const supabase = createClient();
+
+    // Check active Supabase Auth session
+    const checkAuth = async () => {
+      const { data: { user }, error } = await supabase.auth.getUser();
+
+      if (error || !user) {
         setIsAuthenticated(false);
         router.push('/admin/login');
+      } else {
+        setIsAuthenticated(true);
+        setUserEmail(user.email || 'Admin Desa');
       }
-    }
+    };
+
+    checkAuth();
+
+    // Listen for auth state changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === 'SIGNED_OUT' || !session) {
+        setIsAuthenticated(false);
+        router.push('/admin/login');
+      } else if (session) {
+        setIsAuthenticated(true);
+        setUserEmail(session.user.email || 'Admin Desa');
+      }
+    });
+
+    return () => {
+      subscription.unsubscribe();
+    };
   }, [router]);
 
-  const handleLogout = () => {
-    if (typeof window !== 'undefined') {
-      localStorage.removeItem('admin_authenticated');
-    }
+  const handleLogout = async () => {
+    const supabase = createClient();
+    await supabase.auth.signOut();
     router.push('/admin/login');
   };
 
@@ -116,8 +138,9 @@ export default function AdminDashboardPage() {
 
   if (isAuthenticated === null) {
     return (
-      <div className="min-h-screen flex items-center justify-center text-slate-400">
-        Memeriksa Autentikasi...
+      <div className="min-h-screen flex flex-col items-center justify-center text-slate-400 gap-3">
+        <Loader2 className="w-8 h-8 text-emerald-500 animate-spin" />
+        <span className="text-sm font-medium">Memeriksa Sesi Supabase Auth...</span>
       </div>
     );
   }
@@ -132,9 +155,14 @@ export default function AdminDashboardPage() {
             <Shield className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="text-2xl font-black text-white tracking-tight">Dashboard Admin GIS Desa</h1>
-            <p className="text-xs text-slate-400">
-              Kelola Lokasi Geospasial UMKM & Produk E-Katalog Desa Pengadangan Barat
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-black text-white tracking-tight">Dashboard Admin GIS Desa</h1>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center gap-1">
+                <UserCheck className="w-3 h-3" /> Supabase Protected
+              </span>
+            </div>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Logged in as: <span className="text-slate-200 font-mono font-medium">{userEmail}</span>
             </p>
           </div>
         </div>
