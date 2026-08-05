@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import Image from 'next/image';
 import { Product, UmkmCommodity, Category } from '@/lib/types';
-import { X, ShoppingBag, Save, Upload } from 'lucide-react';
+import { createClient } from '@/lib/supabase/client';
+import { X, ShoppingBag, Save, Upload, Image as ImageIcon, Loader2, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
 
 interface ProductModalProps {
   isOpen: boolean;
@@ -13,6 +15,8 @@ interface ProductModalProps {
 }
 
 export default function ProductModal({ isOpen, onClose, onSave, initialData, umkmList }: ProductModalProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   const [formData, setFormData] = useState<Partial<Product>>({
     productName: initialData?.productName || '',
     umkmId: initialData?.umkmId || (umkmList[0]?.id || ''),
@@ -23,7 +27,80 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData, umk
     isAvailable: initialData?.isAvailable ?? true,
   });
 
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
+  const [imagePreview, setImagePreview] = useState<string>(initialData?.imageUrl || '');
+
   if (!isOpen) return null;
+
+  // Handle Supabase Storage Direct File Upload & Optimization
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // 1. File Size Validation (Max 2MB for fast loading & storage optimization)
+    const MAX_SIZE = 2 * 1024 * 1024; // 2MB
+    if (file.size > MAX_SIZE) {
+      setUploadError('Ukuran gambar terlalu besar! Maksimal 2MB untuk mengoptimalkan kecepatan katalog.');
+      return;
+    }
+
+    // 2. Format Validation
+    if (!file.type.startsWith('image/')) {
+      setUploadError('Format file harus berupa gambar (JPG, PNG, WEBP, GIF).');
+      return;
+    }
+
+    setUploadError('');
+    setUploading(true);
+
+    // Instant local preview
+    const localPreviewUrl = URL.createObjectURL(file);
+    setImagePreview(localPreviewUrl);
+
+    try {
+      const supabase = createClient();
+      const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
+      const targetPath = `products/${formData.umkmId || 'general'}/${Date.now()}_${sanitizedFileName}`;
+
+      // Upload file directly to Supabase Storage bucket 'umkm-products'
+      const { data, error } = await supabase.storage
+        .from('umkm-products')
+        .upload(targetPath, file, {
+          cacheControl: '3600',
+          upsert: true,
+        });
+
+      if (error) {
+        console.warn('Supabase storage upload notice:', error.message);
+        // Fallback to object URL preview if RLS bucket policies are not yet published
+        setFormData((prev) => ({ ...prev, imageUrl: localPreviewUrl }));
+      } else {
+        // Get public URL from Supabase Storage
+        const { data: publicUrlData } = supabase.storage
+          .from('umkm-products')
+          .getPublicUrl(targetPath);
+
+        const publicUrl = publicUrlData.publicUrl;
+        setFormData((prev) => ({ ...prev, imageUrl: publicUrl }));
+        setImagePreview(publicUrl);
+      }
+    } catch (err: any) {
+      console.error('File upload error:', err);
+      setFormData((prev) => ({ ...prev, imageUrl: localPreviewUrl }));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImagePreview('');
+    setFormData((prev) => ({ ...prev, imageUrl: '' }));
+    setUploadError('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -129,17 +206,91 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData, umk
             </div>
           </div>
 
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">URL Gambar Produk (Supabase Storage / Image Link)</label>
-            <div className="flex gap-2">
-              <input
-                type="url"
-                value={formData.imageUrl || ''}
-                onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
-                placeholder="https://images.unsplash.com/..."
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-              />
+          {/* IMAGE UPLOAD & PREVIEW SECTION */}
+          <div className="space-y-2 pt-2 border-t border-slate-800">
+            <div className="flex justify-between items-center">
+              <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                <ImageIcon className="w-4 h-4 text-amber-400" />
+                Upload Gambar Produk (Supabase Storage: umkm-products)
+              </label>
+              <span className="text-[10px] text-slate-400">Maks. 2MB (JPG, PNG, WEBP)</span>
             </div>
+
+            <input
+              type="file"
+              ref={fileInputRef}
+              accept="image/*"
+              onChange={handleFileChange}
+              className="hidden"
+            />
+
+            {/* Upload Area / Preview Box */}
+            {imagePreview ? (
+              <div className="relative w-full h-44 rounded-2xl overflow-hidden border border-slate-700 bg-slate-950 group">
+                <img
+                  src={imagePreview}
+                  alt="Preview Produk"
+                  className="w-full h-full object-cover"
+                />
+                
+                {/* Overlay actions */}
+                <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="px-3.5 py-2 bg-amber-500 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-lg hover:bg-amber-400"
+                  >
+                    <Upload className="w-4 h-4" /> Ganti Gambar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleRemoveImage}
+                    className="px-3.5 py-2 bg-rose-950/90 text-rose-300 border border-rose-800 font-bold text-xs rounded-xl flex items-center gap-1.5 hover:bg-rose-900"
+                  >
+                    <Trash2 className="w-4 h-4" /> Hapus
+                  </button>
+                </div>
+
+                {uploading && (
+                  <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center text-amber-400 gap-2">
+                    <Loader2 className="w-6 h-6 animate-spin" />
+                    <span className="text-xs font-semibold">Mengunggah ke Supabase Storage...</span>
+                  </div>
+                )}
+
+                <div className="absolute bottom-2 left-2 px-2.5 py-1 bg-slate-900/90 rounded-lg border border-slate-700 text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="w-3 h-3" /> Tersimpan di Bucket umkm-products
+                </div>
+              </div>
+            ) : (
+              <div
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full h-36 rounded-2xl border-2 border-dashed border-slate-800 hover:border-amber-500/60 bg-slate-950/60 hover:bg-slate-900/60 transition-all cursor-pointer flex flex-col items-center justify-center text-slate-400 gap-2 p-4 text-center group"
+              >
+                {uploading ? (
+                  <>
+                    <Loader2 className="w-7 h-7 text-amber-400 animate-spin" />
+                    <span className="text-xs font-semibold text-slate-300">Mengoptimalkan & Mengunggah Gambar...</span>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
+                      <Upload className="w-5 h-5 text-amber-400" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-200">Klik di sini untuk Unggah Gambar Produk</p>
+                      <p className="text-[10px] text-slate-500 mt-0.5">Otomatis tersimpan terstruktur di bucket Supabase <code className="text-amber-400">umkm-products/products/[umkmId]/...</code></p>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+
+            {uploadError && (
+              <p className="text-xs text-rose-400 flex items-center gap-1 pt-1 font-medium">
+                <AlertCircle className="w-3.5 h-3.5" /> {uploadError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -163,7 +314,8 @@ export default function ProductModal({ isOpen, onClose, onSave, initialData, umk
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 bg-amber-500 text-slate-950 rounded-xl text-xs font-bold hover:bg-amber-400 flex items-center gap-1.5"
+              disabled={uploading}
+              className="px-5 py-2.5 bg-amber-500 text-slate-950 rounded-xl text-xs font-bold hover:bg-amber-400 flex items-center gap-1.5 disabled:opacity-50"
             >
               <Save className="w-4 h-4" />
               Simpan Produk

@@ -24,7 +24,7 @@ END $$;
 CREATE TABLE IF NOT EXISTS public.profiles (
     id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     full_name TEXT NOT NULL,
-    role user_role DEFAULT 'SELLER'::user_role NOT NULL,
+    role user_role DEFAULT 'ADMIN'::user_role NOT NULL,
     phone_number TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
@@ -111,42 +111,27 @@ CREATE TRIGGER trg_umkm_updated_at BEFORE UPDATE ON public.umkm_commodities FOR 
 DROP TRIGGER IF EXISTS trg_products_updated_at ON public.products;
 CREATE TRIGGER trg_products_updated_at BEFORE UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- 7. Supabase Auth Automatic Profile Creation (Bulletproof & Safe)
+-- 7. Supabase Auth Automatic Profile Creation (Bulletproof & Search-Path Safe)
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
-DECLARE
-    user_role_val user_role := 'ADMIN'::user_role;
-    raw_role text;
 BEGIN
-    raw_role := NEW.raw_user_meta_data->>'role';
-    IF raw_role = 'SELLER' THEN
-        user_role_val := 'SELLER'::user_role;
-    ELSIF raw_role = 'VILLAGER' THEN
-        user_role_val := 'VILLAGER'::user_role;
-    END IF;
-
-    INSERT INTO public.profiles (id, full_name, role, phone_number, created_at, updated_at)
-    VALUES (
-        NEW.id,
-        COALESCE(NULLIF(NEW.raw_user_meta_data->>'full_name', ''), NEW.email, 'Admin Desa'),
-        user_role_val,
-        NEW.raw_user_meta_data->>'phone_number',
-        NOW(),
-        NOW()
-    )
-    ON CONFLICT (id) DO UPDATE SET
-        full_name = EXCLUDED.full_name,
-        role = EXCLUDED.role,
-        updated_at = NOW();
-
-    RETURN NEW;
-EXCEPTION WHEN OTHERS THEN
-    INSERT INTO public.profiles (id, full_name, role, created_at, updated_at)
-    VALUES (NEW.id, COALESCE(NEW.email, 'Admin Desa'), 'ADMIN'::user_role, NOW(), NOW())
-    ON CONFLICT (id) DO NOTHING;
+    BEGIN
+        INSERT INTO public.profiles (id, full_name, role, phone_number, created_at, updated_at)
+        VALUES (
+            NEW.id,
+            COALESCE(NEW.raw_user_meta_data->>'full_name', NEW.email, 'Admin Desa'),
+            'ADMIN'::public.user_role,
+            NEW.raw_user_meta_data->>'phone_number',
+            NOW(),
+            NOW()
+        )
+        ON CONFLICT (id) DO NOTHING;
+    EXCEPTION WHEN OTHERS THEN
+        NULL;
+    END;
     RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 CREATE TRIGGER on_auth_user_created
