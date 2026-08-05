@@ -8,24 +8,23 @@ import {
   MapPin,
   ShoppingBag,
   Leaf,
-  Zap,
+  ShieldCheck,
   ArrowRight,
   Globe,
-  Store,
   Compass,
-  CheckCircle2,
+  MessageSquare,
+  TrendingUp,
 } from 'lucide-react';
 
 export default function HomePage() {
   // Real dynamic dataset counts
   const totalUmkms = INITIAL_UMKMS.length;
   const totalProducts = INITIAL_PRODUCTS.length;
-  const totalCategories = new Set(INITIAL_UMKMS.map((u) => u.category)).size;
 
   return (
     <div className="space-y-16 pb-20">
       
-      {/* HERO SECTION - Fitts's Law & Miller's Law Layout */}
+      {/* HERO SECTION */}
       <section className="relative pt-8 sm:pt-14 pb-16 overflow-hidden">
         
         {/* Ambient background glows */}
@@ -34,7 +33,7 @@ export default function HomePage() {
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center space-y-8">
           
-          {/* Brand Logo & Pill - Jakob's Law */}
+          {/* Brand Logo & Badge */}
           <div className="flex flex-col items-center gap-4">
             <div className="relative group cursor-pointer">
               <div className="absolute -inset-1 rounded-3xl bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-500 opacity-75 blur transition duration-500 group-hover:opacity-100" />
@@ -65,10 +64,10 @@ export default function HomePage() {
 
           {/* Subtitle */}
           <p className="text-slate-300 text-sm sm:text-base lg:text-lg max-w-2xl mx-auto leading-relaxed">
-            Platform pemetaan geospasial berbasis Leaflet OpenStreetMap dan E-Katalog digital produk pertanian, tenun, kuliner, serta peternakan warga desa.
+            Platform pemetaan geospasial presisi dan E-Katalog digital produk pertanian, tenun, kuliner, serta peternakan unggulan warga desa.
           </p>
 
-          {/* CTA Buttons - Fitts's Law (Touch targets >= 48px, high contrast, smooth active feedback) */}
+          {/* CTA Buttons - Touch targets >= 48px */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
             <Link
               href="#gis-map"
@@ -87,7 +86,7 @@ export default function HomePage() {
             </Link>
           </div>
 
-          {/* Real Dynamic Stats Bar - Real Data & Miller's Law (Chunking 4 stats) */}
+          {/* Real Dynamic Stats Bar */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto pt-6">
             <div className="glass-panel p-4 rounded-2xl text-center border border-emerald-500/20 hover:border-emerald-500/40 transition-colors">
               <span className="text-2xl sm:text-3xl font-black text-emerald-400 block">{totalUmkms} Usaha</span>
@@ -110,7 +109,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* FEATURE 1: INTERACTIVE GIS MAP SECTION - Doherty Threshold & Hick's Law */}
+      {/* FEATURE 1: INTERACTIVE GIS MAP SECTION */}
       <section id="gis-map" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
         
         {/* Section Header */}
@@ -172,7 +171,7 @@ export default function HomePage() {
 
       </section>
 
-      {/* ZERO-COST ARCHITECTURE BANNER */}
+      {/* PROFESSIONAL VILLAGE VALUE PROPOSITION SECTION */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="glass-panel rounded-3xl p-8 sm:p-12 relative overflow-hidden border border-emerald-500/20">
           <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
@@ -180,32 +179,40 @@ export default function HomePage() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center relative z-10">
             <div className="space-y-4">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400 text-xs font-bold">
-                <Zap className="w-4 h-4" /> Arsitektur Mandiri Hemat Biaya
+                <ShieldCheck className="w-4 h-4" /> Komitmen Berkelanjutan Desa
               </div>
               <h3 className="text-2xl sm:text-3xl font-black text-white">
-                Didesain 100% Menggunakan Maximum Free Tier Service
+                Mendorong Kemandirian Ekonomi & Digitalisasi Desa
               </h3>
               <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-                Aplikasi ini dibangun tanpa beban biaya bulanan API. Menggunakan OpenStreetMap untuk peta GIS, Supabase PostGIS untuk database geospasial, dan integrasi pesan WhatsApp langsung untuk checkout online.
+                Pemerintah Desa Pengadangan Barat berkomitmen memfasilitasi setiap pelaku UMKM lokal agar terjangkau oleh pembeli luar daerah melalui peta interaktif geospasial dan katalog digital yang transparan.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-4 text-xs">
               <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-1">
-                <h4 className="font-bold text-white text-sm">OpenStreetMap</h4>
-                <p className="text-slate-400">Peta bebas tanpa limit kredit Google Maps API.</p>
+                <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-sm">
+                  <Compass className="w-4 h-4" /> Pemetaan Presisi
+                </div>
+                <p className="text-slate-400">Titik koordinat akurat memudahkan pembeli menemukan lokasi fisik usaha.</p>
               </div>
               <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-1">
-                <h4 className="font-bold text-white text-sm">Supabase PostGIS</h4>
-                <p className="text-slate-400">Database spasial titik lokasi UMKM presisi.</p>
+                <div className="flex items-center gap-1.5 text-amber-400 font-bold text-sm">
+                  <MessageSquare className="w-4 h-4" /> Transaksi Langsung
+                </div>
+                <p className="text-slate-400">Pemesanan terhubung langsung ke WhatsApp pemilik usaha tanpa biaya perantara.</p>
               </div>
               <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-1">
-                <h4 className="font-bold text-white text-sm">Direct WA Checkout</h4>
-                <p className="text-slate-400">Pesan terformat otomatis tanpa potongan gateway.</p>
+                <div className="flex items-center gap-1.5 text-teal-400 font-bold text-sm">
+                  <TrendingUp className="w-4 h-4" /> Pemberdayaan UMKM
+                </div>
+                <p className="text-slate-400">Meningkatkan omzet dan jangkauan pemasaran produk unggulan warga.</p>
               </div>
               <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-1">
-                <h4 className="font-bold text-white text-sm">Vercel Free Tier</h4>
-                <p className="text-slate-400">Hosting serverless cepat dan gratis selamanya.</p>
+                <div className="flex items-center gap-1.5 text-purple-400 font-bold text-sm">
+                  <Globe className="w-4 h-4" /> Portal Terpadu
+                </div>
+                <p className="text-slate-400">Informasi publik komoditas desa yang dapat diakses kapan saja dan di mana saja.</p>
               </div>
             </div>
           </div>

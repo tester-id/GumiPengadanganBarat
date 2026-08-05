@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { MapPin, Phone, Mail, Shield, ExternalLink } from 'lucide-react';
+import { MapPin, Phone, Mail, ShieldCheck, Globe } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -22,11 +22,11 @@ export default function Footer() {
               </div>
               <div>
                 <span className="font-bold text-base text-white block">Pengadangan Barat</span>
-                <span className="text-[10px] text-emerald-400 font-semibold uppercase">Lombok Timur, NTB</span>
+                <span className="text-[10px] text-emerald-400 font-semibold uppercase tracking-wider">Lombok Timur, NTB</span>
               </div>
             </div>
             <p className="text-xs text-slate-400 leading-relaxed">
-              Platform GIS Geospasial & E-Katalog Komoditas Desa Pengadangan Barat, Kecamatan Anjani, Kabupaten Lombok Timur.
+              Portal Geospasial Resmi & E-Katalog Unggulan Komoditas Desa Pengadangan Barat, Kecamatan Anjani, Kabupaten Lombok Timur.
             </p>
           </div>
 
@@ -68,31 +68,27 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Architecture Badge */}
-          {/* <div className="space-y-3">
-            <h4 className="text-sm font-semibold text-white uppercase tracking-wider">Arsitektur Terbuka</h4>
-            <div className="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl text-xs space-y-2">
-              <div className="flex items-center gap-2 text-emerald-400 font-medium">
-                <Shield className="w-4 h-4" />
-                <span>100% Free-Tier & Open Source</span>
+          {/* Public Portal Trust Badge */}
+          <div className="space-y-3">
+            <h4 className="text-sm font-semibold text-white uppercase tracking-wider">Layanan Terpadu</h4>
+            <div className="bg-slate-900 border border-slate-800 p-4 rounded-2xl text-xs space-y-2">
+              <div className="flex items-center gap-2 text-emerald-400 font-bold">
+                <ShieldCheck className="w-4 h-4" />
+                <span>Portal Resmi Pemerintah Desa</span>
               </div>
-              <p className="text-slate-400 leading-relaxed">
-                Didukung oleh Next.js, Leaflet OpenStreetMap, Supabase PostGIS, Prisma ORM & Vercel.
+              <p className="text-slate-400 leading-relaxed text-[11px]">
+                Memfasilitasi digitalisasi pemetaan potensi desa dan pemberdayaan produk lokal UMKM Pengadangan Barat secara langsung.
               </p>
             </div>
-          </div> */}
+          </div>
 
         </div>
 
         <div className="mt-12 pt-6 border-t border-slate-800/60 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
           <p>© {new Date().getFullYear()} Pemerintah Desa Pengadangan Barat. All rights reserved.</p>
-          <div className="flex items-center gap-4">
-            <a href="https://openstreetmap.org" target="_blank" rel="noreferrer" className="hover:text-slate-300 flex items-center gap-1">
-              OpenStreetMap <ExternalLink className="w-3 h-3" />
-            </a>
-            <a href="https://supabase.com" target="_blank" rel="noreferrer" className="hover:text-slate-300 flex items-center gap-1">
-              Supabase <ExternalLink className="w-3 h-3" />
-            </a>
+          <div className="flex items-center gap-2 text-slate-400 font-medium">
+            <Globe className="w-3.5 h-3.5 text-emerald-400" />
+            <span>Gumi Pengadangan Barat • Kabupaten Lombok Timur</span>
           </div>
         </div>
 
