@@ -2,8 +2,9 @@
 
 import React from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { Product, Category } from '@/lib/types';
-import { ShoppingBag, MessageSquare, MapPin, Store, CheckCircle } from 'lucide-react';
+import { ShoppingBag, MessageSquare, Store, CheckCircle, ExternalLink } from 'lucide-react';
 
 interface ProductCardProps {
   product: Product;
@@ -31,13 +32,14 @@ export default function ProductCard({ product }: ProductCardProps) {
   const ownerPhone = product.umkm?.phoneNumber || '6281234567890';
   const ownerName = product.umkm?.ownerName || 'Penjual Desa';
   const umkmName = product.umkm?.name || 'UMKM Pengadangan Barat';
+  const umkmId = product.umkmId || product.umkm?.id || '11111111-1111-1111-1111-111111111111';
 
   // Construct High-Conversion WhatsApp Message Template
   const waMessage = `Halo ${ownerName} (${umkmName}),\n\nSaya tertarik memesan produk berikut dari E-Katalog Gumi Pengadangan Barat:\n- Produk: *${product.productName}*\n- Harga: *${formattedPrice}*\n\nMohon informasi ketersediaan stok dan alamat pengirimannya. Terima kasih!`;
   const waLink = `https://wa.me/${ownerPhone}?text=${encodeURIComponent(waMessage)}`;
 
   return (
-    <div className="glass-card rounded-2xl overflow-hidden flex flex-col justify-between group hover:shadow-2xl hover:shadow-emerald-950/40 transition-all duration-300">
+    <div className="glass-card rounded-2xl overflow-hidden flex flex-col justify-between group hover:shadow-2xl hover:shadow-emerald-950/40 transition-all duration-300 border border-slate-800/80">
       
       {/* Image Container */}
       <div className="relative w-full h-52 bg-slate-900 overflow-hidden">
@@ -80,11 +82,15 @@ export default function ProductCard({ product }: ProductCardProps) {
       <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
         <div className="space-y-2">
           
-          {/* Owner & UMKM Attribution */}
-          <div className="flex items-center gap-1.5 text-xs text-emerald-400 font-medium">
+          {/* Owner & UMKM Attribution - Click to detail */}
+          <Link
+            href={`/umkm/${umkmId}`}
+            className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 font-medium group/link"
+          >
             <Store className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{umkmName} • {ownerName}</span>
-          </div>
+            <span className="truncate">{umkmName}</span>
+            <ExternalLink className="w-3 h-3 opacity-0 group-hover/link:opacity-100 transition-opacity" />
+          </Link>
 
           {/* Product Title */}
           <h3 className="font-bold text-lg text-white group-hover:text-emerald-400 transition-colors line-clamp-1">

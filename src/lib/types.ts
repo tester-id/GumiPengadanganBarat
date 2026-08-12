@@ -1,5 +1,12 @@
 export type Category = 'AGRICULTURE' | 'CRAFTS' | 'CULINARY' | 'SERVICES' | 'LIVESTOCK';
 
+export interface SocialMediaLinks {
+  instagram?: string;
+  tiktok?: string;
+  youtube?: string;
+  facebook?: string;
+}
+
 export interface UmkmCommodity {
   id: string;
   name: string;
@@ -10,6 +17,11 @@ export interface UmkmCommodity {
   longitude: number;
   description?: string | null;
   address?: string | null;
+  galleryImages?: string[];
+  socialLinks?: SocialMediaLinks;
+  videoUrl?: string | null;
+  establishedYear?: string | null;
+  operatingHours?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }

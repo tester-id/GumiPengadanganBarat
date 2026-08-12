@@ -4,7 +4,7 @@ import React, { useState, useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import { UmkmCommodity, Category } from '@/lib/types';
-import { MapPin, Phone, ShoppingBag, Info, Search, Filter } from 'lucide-react';
+import { MapPin, Phone, ExternalLink, Info, Search } from 'lucide-react';
 
 interface GisMapProps {
   commodities: UmkmCommodity[];
@@ -246,22 +246,22 @@ export default function GisMap({
                       {/* Actions */}
                       <div className="pt-2 flex items-center gap-2 border-t border-slate-800">
                         <a
+                          href={`/umkm/${item.id}`}
+                          className="flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          Lihat Detail
+                        </a>
+                        <a
                           href={`https://wa.me/${item.phoneNumber}?text=${encodeURIComponent(
                             `Halo ${item.ownerName}, saya melihat lokasi UMKM ${item.name} dari Peta GIS Pengadangan Barat.`
                           )}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
+                          className="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-amber-400 rounded text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
                         >
                           <Phone className="w-3.5 h-3.5" />
-                          Hubungi WA
-                        </a>
-                        <a
-                          href={`/katalog?umkmId=${item.id}`}
-                          className="py-1.5 px-3 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
-                        >
-                          <ShoppingBag className="w-3.5 h-3.5 text-amber-400" />
-                          Katalog
+                          WA
                         </a>
                       </div>
 
