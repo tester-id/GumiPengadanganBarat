@@ -1,13 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
+import { createClient } from '@/lib/supabase/client';
 import { INITIAL_HERITAGE_SITES } from '@/lib/heritage-data';
 import { HeritageSite } from '@/lib/types';
 import HistoricTrailWrapper from '@/components/map/HistoricTrailWrapper';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
@@ -19,7 +20,6 @@ import {
   ArrowRight,
   Sparkles,
   Compass,
-  ExternalLink,
   Navigation,
   BookOpen,
   CheckCircle2,
@@ -27,7 +27,48 @@ import {
 
 export default function WisataSejarahPortalPage() {
   const [selectedQrSite, setSelectedQrSite] = useState<HeritageSite | null>(null);
-  const sortedSites = [...INITIAL_HERITAGE_SITES].sort((a, b) => a.orderInTrail - b.orderInTrail);
+  const [sites, setSites] = useState<HeritageSite[]>(INITIAL_HERITAGE_SITES);
+
+  useEffect(() => {
+    const fetchHeritageFromSupabase = async () => {
+      try {
+        const supabase = createClient();
+        const { data, error } = await supabase
+          .from('heritage_sites')
+          .select('*')
+          .order('order_in_trail', { ascending: true });
+
+        if (!error && data && data.length > 0) {
+          const mapped: HeritageSite[] = data.map((item: any) => ({
+            id: item.id,
+            slug: item.slug,
+            name: item.name,
+            category: 'HERITAGE',
+            subcategory: item.subcategory,
+            orderInTrail: item.order_in_trail,
+            latitude: item.latitude,
+            longitude: item.longitude,
+            address: item.address,
+            shortDescription: item.short_desc,
+            fullNarrative: item.full_narrative,
+            historicalHighlights: [item.short_desc],
+            keyArtifactsOrRelics: [],
+            googleMapsUrl: item.google_maps_url,
+            galleryImages: item.image_url ? [item.image_url] : ['https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80'],
+            videoUrl: item.video_url,
+            qrCodeValue: `https://gumipengadanganbarat.desa.id/wisata-sejarah/${item.slug}`,
+          }));
+          setSites(mapped);
+        }
+      } catch (e) {
+        console.warn('Fallback to local heritage data:', e);
+      }
+    };
+
+    fetchHeritageFromSupabase();
+  }, []);
+
+  const sortedSites = [...sites].sort((a, b) => a.orderInTrail - b.orderInTrail);
 
   return (
     <div className="space-y-16 pb-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
@@ -57,7 +98,7 @@ export default function WisataSejarahPortalPage() {
           <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
             <a href="#historic-trail">
               <Button variant="accent" size="md">
-                <Compass className="w-4 h-4" /> Lihat Peta Rute Ziarah (5 Titik)
+                <Compass className="w-4 h-4" /> Lihat Peta Rute Ziarah ({sortedSites.length} Titik)
               </Button>
             </a>
 
@@ -106,7 +147,7 @@ export default function WisataSejarahPortalPage() {
               <Sparkles className="w-4 h-4" /> Narasi Otentik Pemangku Adat
             </div>
             <h2 className="text-2xl sm:text-3xl font-black text-white">
-              5 Destinasi Situs Bersejarah Desa Pengadangan Barat
+              {sortedSites.length} Destinasi Situs Bersejarah Desa Pengadangan Barat
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 mt-1">
               Diurutkan berdasarkan tata urutan ziarah tradisi leluhur masyarakat desa.
@@ -128,7 +169,7 @@ export default function WisataSejarahPortalPage() {
                   {/* Image Cover */}
                   <div className="relative w-full h-48 rounded-2xl overflow-hidden bg-slate-900 border border-slate-800">
                     <Image
-                      src={site.galleryImages[0]}
+                      src={site.galleryImages[0] || 'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80'}
                       alt={site.name}
                       fill
                       sizes="(max-width: 768px) 100vw, 33vw"
@@ -158,7 +199,7 @@ export default function WisataSejarahPortalPage() {
 
                   {/* Highlights list */}
                   <div className="space-y-1.5 pt-2 border-t border-slate-800/80 text-[11px] text-slate-400">
-                    {site.historicalHighlights.slice(0, 2).map((item, idx) => (
+                    {site.historicalHighlights?.slice(0, 2).map((item, idx) => (
                       <div key={idx} className="flex items-start gap-1.5">
                         <CheckCircle2 className="w-3.5 h-3.5 text-amber-400 shrink-0 mt-0.5" />
                         <span className="line-clamp-1">{item}</span>

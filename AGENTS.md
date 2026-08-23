@@ -2,6 +2,7 @@
 
 ## Core Philosophy: Budget-Optimized & Zero-Cost Architecture
 All developments and modifications to this project must adhere strictly to ultra-low-cost or zero-cost hosting principles while delivering a top-tier, trustworthy user experience for village communities (Desa Pengadangan Barat, Lombok Timur).
+SKILL.md .agents/skills/gumi-pengadangan-barat/SKILL.md and ARCHITECTURE.md
 
 ### 1. Technology Constraints & Stack Guardrails
 - **Frontend Framework**: Next.js App Router (TypeScript). Pages and components must support Vercel serverless deployment without paid add-ons.

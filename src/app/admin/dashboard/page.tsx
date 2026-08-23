@@ -23,6 +23,7 @@ import {
   ScrollText,
   QrCode,
   ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
@@ -33,6 +34,7 @@ export default function AdminDashboardPage() {
   const [umkms, setUmkms] = useState<UmkmCommodity[]>(INITIAL_UMKMS);
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [heritageSites, setHeritageSites] = useState<HeritageSite[]>(INITIAL_HERITAGE_SITES);
+  const [loadingData, setLoadingData] = useState<boolean>(true);
 
   const [activeTab, setActiveTab] = useState<'UMKM' | 'PRODUCTS' | 'HERITAGE'>('UMKM');
 
@@ -45,6 +47,98 @@ export default function AdminDashboardPage() {
 
   const [isHeritageModalOpen, setIsHeritageModalOpen] = useState(false);
   const [editingHeritage, setEditingHeritage] = useState<HeritageSite | null>(null);
+
+  const fetchSupabaseData = async () => {
+    setLoadingData(true);
+    const supabase = createClient();
+
+    try {
+      // 1. Fetch Heritage Sites
+      const { data: dbHeritage, error: heritageErr } = await supabase
+        .from('heritage_sites')
+        .select('*')
+        .order('order_in_trail', { ascending: true });
+
+      if (!heritageErr && dbHeritage && dbHeritage.length > 0) {
+        const mappedHeritage: HeritageSite[] = dbHeritage.map((item: any) => ({
+          id: item.id,
+          slug: item.slug,
+          name: item.name,
+          category: 'HERITAGE',
+          subcategory: item.subcategory,
+          orderInTrail: item.order_in_trail,
+          latitude: item.latitude,
+          longitude: item.longitude,
+          address: item.address,
+          shortDescription: item.short_desc,
+          fullNarrative: item.full_narrative,
+          historicalHighlights: [item.short_desc],
+          keyArtifactsOrRelics: [],
+          googleMapsUrl: item.google_maps_url,
+          galleryImages: item.image_url ? [item.image_url] : [],
+          videoUrl: item.video_url,
+          qrCodeValue: `https://gumipengadanganbarat.desa.id/wisata-sejarah/${item.slug}`,
+        }));
+        setHeritageSites(mappedHeritage);
+      }
+
+      // 2. Fetch UMKM Commodities
+      const { data: dbUmkms, error: umkmErr } = await supabase
+        .from('umkm_commodities')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (!umkmErr && dbUmkms && dbUmkms.length > 0) {
+        const mappedUmkms: UmkmCommodity[] = dbUmkms.map((item: any) => ({
+          id: item.id,
+          name: item.name,
+          category: item.category,
+          ownerName: item.owner_name,
+          phoneNumber: item.phone_number,
+          latitude: item.latitude,
+          longitude: item.longitude,
+          description: item.description,
+          address: item.address,
+        }));
+        setUmkms(mappedUmkms);
+      }
+
+      // 3. Fetch E-Katalog Products
+      const { data: dbProducts, error: prodErr } = await supabase
+        .from('products')
+        .select('*, umkm_commodities(*)')
+        .order('created_at', { ascending: false });
+
+      if (!prodErr && dbProducts && dbProducts.length > 0) {
+        const mappedProds: Product[] = dbProducts.map((item: any) => ({
+          id: item.id,
+          umkmId: item.umkm_id,
+          productName: item.product_name,
+          price: item.price,
+          imageUrl: item.image_url,
+          description: item.description,
+          category: item.category,
+          isAvailable: item.is_available,
+          umkm: item.umkm_commodities
+            ? {
+                id: item.umkm_commodities.id,
+                name: item.umkm_commodities.name,
+                category: item.umkm_commodities.category,
+                ownerName: item.umkm_commodities.owner_name,
+                phoneNumber: item.umkm_commodities.phone_number,
+                latitude: item.umkm_commodities.latitude,
+                longitude: item.umkm_commodities.longitude,
+              }
+            : null,
+        }));
+        setProducts(mappedProds);
+      }
+    } catch (err) {
+      console.warn('Supabase DB fetch fallback:', err);
+    } finally {
+      setLoadingData(false);
+    }
+  };
 
   useEffect(() => {
     const supabase = createClient();
@@ -59,6 +153,7 @@ export default function AdminDashboardPage() {
       } else {
         setIsAuthenticated(true);
         setUserEmail(user.email || 'Admin Desa');
+        fetchSupabaseData();
       }
     };
 
@@ -87,99 +182,155 @@ export default function AdminDashboardPage() {
   };
 
   // Commodity Handlers
-  const handleSaveCommodity = (data: Partial<UmkmCommodity>) => {
+  const handleSaveCommodity = async (data: Partial<UmkmCommodity>) => {
+    const supabase = createClient();
+    const payload = {
+      name: data.name || 'UMKM Baru',
+      category: data.category || 'AGRICULTURE',
+      owner_name: data.ownerName || 'Pemilik',
+      phone_number: data.phoneNumber || '6281234567890',
+      latitude: data.latitude || -8.6277,
+      longitude: data.longitude || 116.4258,
+      description: data.description,
+      address: data.address,
+    };
+
     if (editingCommodity) {
       setUmkms((prev) =>
         prev.map((item) => (item.id === editingCommodity.id ? ({ ...item, ...data } as UmkmCommodity) : item))
       );
+      await supabase.from('umkm_commodities').update(payload).eq('id', editingCommodity.id);
     } else {
+      const newId = `umkm-${Date.now()}`;
       const newCommodity: UmkmCommodity = {
-        id: `umkm-${Date.now()}`,
-        name: data.name || 'UMKM Baru',
-        category: data.category || 'AGRICULTURE',
-        ownerName: data.ownerName || 'Pemilik',
-        phoneNumber: data.phoneNumber || '6281234567890',
-        latitude: data.latitude || -8.6277,
-        longitude: data.longitude || 116.4258,
-        description: data.description,
-        address: data.address,
+        id: newId,
+        name: payload.name,
+        category: payload.category as any,
+        ownerName: payload.owner_name,
+        phoneNumber: payload.phone_number,
+        latitude: payload.latitude,
+        longitude: payload.longitude,
+        description: payload.description,
+        address: payload.address,
       };
       setUmkms((prev) => [newCommodity, ...prev]);
+      await supabase.from('umkm_commodities').insert([payload]);
     }
     setEditingCommodity(null);
   };
 
-  const handleDeleteCommodity = (id: string) => {
+  const handleDeleteCommodity = async (id: string) => {
     if (confirm('Apakah Anda yakin ingin menghapus data UMKM ini?')) {
+      const supabase = createClient();
       setUmkms((prev) => prev.filter((item) => item.id !== id));
       setProducts((prev) => prev.filter((p) => p.umkmId !== id));
+      await supabase.from('umkm_commodities').delete().eq('id', id);
     }
   };
 
   // Product Handlers
-  const handleSaveProduct = (data: Partial<Product>) => {
+  const handleSaveProduct = async (data: Partial<Product>) => {
+    const supabase = createClient();
+    const payload = {
+      umkm_id: data.umkmId || umkms[0]?.id || '',
+      product_name: data.productName || 'Produk Baru',
+      price: data.price || 10000,
+      image_url: data.imageUrl,
+      description: data.description,
+      category: data.category || 'AGRICULTURE',
+      is_available: data.isAvailable ?? true,
+    };
+
     if (editingProduct) {
       setProducts((prev) =>
         prev.map((item) => (item.id === editingProduct.id ? ({ ...item, ...data } as Product) : item))
       );
+      await supabase.from('products').update(payload).eq('id', editingProduct.id);
     } else {
       const newProduct: Product = {
         id: `prod-${Date.now()}`,
-        umkmId: data.umkmId || umkms[0]?.id || '',
-        productName: data.productName || 'Produk Baru',
-        price: data.price || 10000,
-        imageUrl: data.imageUrl || 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=80',
-        description: data.description,
-        category: data.category || 'AGRICULTURE',
-        isAvailable: data.isAvailable ?? true,
+        umkmId: payload.umkm_id,
+        productName: payload.product_name,
+        price: payload.price,
+        imageUrl: payload.image_url,
+        description: payload.description,
+        category: payload.category as any,
+        isAvailable: payload.is_available,
         umkm: data.umkm,
       };
       setProducts((prev) => [newProduct, ...prev]);
+      await supabase.from('products').insert([payload]);
     }
     setEditingProduct(null);
   };
 
-  const handleDeleteProduct = (id: string) => {
+  const handleDeleteProduct = async (id: string) => {
     if (confirm('Apakah Anda yakin ingin menghapus produk ini?')) {
+      const supabase = createClient();
       setProducts((prev) => prev.filter((item) => item.id !== id));
+      await supabase.from('products').delete().eq('id', id);
     }
   };
 
   // Heritage Site Handlers
-  const handleSaveHeritage = (data: Partial<HeritageSite>) => {
+  const handleSaveHeritage = async (data: Partial<HeritageSite>) => {
+    const supabase = createClient();
+    const slugVal = data.slug || data.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `situs-${Date.now()}`;
+    
+    const dbPayload = {
+      slug: slugVal,
+      name: data.name || 'Situs Sejarah Baru',
+      subcategory: data.subcategory || 'Situs Bersejarah',
+      order_in_trail: data.orderInTrail || heritageSites.length + 1,
+      latitude: data.latitude || -8.6277,
+      longitude: data.longitude || 116.4258,
+      address: data.address || 'Pengadangan Barat',
+      short_desc: data.shortDescription || 'Deskripsi situs...',
+      full_narrative: data.fullNarrative || 'Narasi lengkap...',
+      google_maps_url: data.googleMapsUrl || 'https://maps.google.com',
+      image_url: data.galleryImages?.[0] || null,
+      video_url: data.videoUrl || null,
+    };
+
     if (editingHeritage) {
       setHeritageSites((prev) =>
         prev.map((item) => (item.id === editingHeritage.id ? ({ ...item, ...data } as HeritageSite) : item))
       );
+      const { error } = await supabase.from('heritage_sites').update(dbPayload).eq('id', editingHeritage.id);
+      if (error) console.warn('Supabase Heritage update notice:', error.message);
     } else {
-      const slugVal = data.slug || data.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `situs-${Date.now()}`;
       const newSite: HeritageSite = {
         id: `heritage-${Date.now()}`,
         slug: slugVal,
-        name: data.name || 'Situs Sejarah Baru',
+        name: dbPayload.name,
         category: 'HERITAGE',
-        subcategory: data.subcategory || 'Situs Bersejarah',
-        orderInTrail: data.orderInTrail || heritageSites.length + 1,
-        latitude: data.latitude || -8.6277,
-        longitude: data.longitude || 116.4258,
-        address: data.address || 'Pengadangan Barat',
-        shortDescription: data.shortDescription || 'Deskripsi situs...',
-        fullNarrative: data.fullNarrative || 'Narasi lengkap...',
-        historicalHighlights: data.historicalHighlights || [data.shortDescription || 'Situs Bersejarah'],
+        subcategory: dbPayload.subcategory,
+        orderInTrail: dbPayload.order_in_trail,
+        latitude: dbPayload.latitude,
+        longitude: dbPayload.longitude,
+        address: dbPayload.address,
+        shortDescription: dbPayload.short_desc,
+        fullNarrative: dbPayload.full_narrative,
+        historicalHighlights: data.historicalHighlights || [dbPayload.short_desc],
         keyArtifactsOrRelics: data.keyArtifactsOrRelics || [],
-        googleMapsUrl: data.googleMapsUrl || 'https://maps.google.com',
+        googleMapsUrl: dbPayload.google_maps_url,
         galleryImages: data.galleryImages || [],
-        videoUrl: data.videoUrl,
+        videoUrl: dbPayload.video_url,
         qrCodeValue: `https://gumipengadanganbarat.desa.id/wisata-sejarah/${slugVal}`,
       };
       setHeritageSites((prev) => [...prev, newSite].sort((a, b) => a.orderInTrail - b.orderInTrail));
+      const { error } = await supabase.from('heritage_sites').insert([dbPayload]);
+      if (error) console.warn('Supabase Heritage insert notice:', error.message);
     }
     setEditingHeritage(null);
   };
 
-  const handleDeleteHeritage = (id: string) => {
+  const handleDeleteHeritage = async (id: string) => {
     if (confirm('Apakah Anda yakin ingin menghapus data situs sejarah ini?')) {
+      const supabase = createClient();
       setHeritageSites((prev) => prev.filter((item) => item.id !== id));
+      const { error } = await supabase.from('heritage_sites').delete().eq('id', id);
+      if (error) console.warn('Supabase Heritage delete notice:', error.message);
     }
   };
 
@@ -214,13 +365,24 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        <button
-          onClick={handleLogout}
-          className="px-4 py-2.5 bg-slate-900 border border-slate-800 hover:border-rose-500/50 hover:bg-rose-950/40 text-slate-300 hover:text-rose-400 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
-        >
-          <LogOut className="w-4 h-4" />
-          Keluar Admin
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={fetchSupabaseData}
+            disabled={loadingData}
+            className="p-2.5 bg-slate-900 border border-slate-800 hover:border-emerald-500/50 text-slate-300 hover:text-emerald-400 rounded-xl transition-all"
+            title="Refresh Data dari Supabase"
+          >
+            <RefreshCw className={`w-4 h-4 ${loadingData ? 'animate-spin text-emerald-400' : ''}`} />
+          </button>
+
+          <button
+            onClick={handleLogout}
+            className="px-4 py-2.5 bg-slate-900 border border-slate-800 hover:border-rose-500/50 hover:bg-rose-950/40 text-slate-300 hover:text-rose-400 rounded-xl text-xs font-semibold flex items-center gap-2 transition-all"
+          >
+            <LogOut className="w-4 h-4" />
+            Keluar Admin
+          </button>
+        </div>
       </div>
 
       {/* Stats Summary Cards */}
