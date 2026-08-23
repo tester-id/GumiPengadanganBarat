@@ -1,9 +1,13 @@
-import React from 'react';
+'use client';
+
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import ParallaxHero from '@/components/home/ParallaxHero';
 import MapWrapper from '@/components/map/MapWrapper';
 import ProductGrid from '@/components/katalog/ProductGrid';
+import { createClient } from '@/lib/supabase/client';
 import { INITIAL_UMKMS, INITIAL_PRODUCTS } from '@/lib/dummy-data';
+import { UmkmCommodity, Product } from '@/lib/types';
 import {
   MapPin,
   ShoppingBag,
@@ -16,8 +20,77 @@ import {
 } from 'lucide-react';
 
 export default function HomePage() {
-  const totalUmkms = INITIAL_UMKMS.length;
-  const totalProducts = INITIAL_PRODUCTS.length;
+  const [umkms, setUmkms] = useState<UmkmCommodity[]>(INITIAL_UMKMS);
+  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+
+  useEffect(() => {
+    const fetchHomepageData = async () => {
+      try {
+        const supabase = createClient();
+
+        // 1. Fetch UMKM Commodities
+        const { data: dbUmkms, error: umkmErr } = await supabase
+          .from('umkm_commodities')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (!umkmErr && dbUmkms && dbUmkms.length > 0) {
+          const mappedUmkms: UmkmCommodity[] = dbUmkms.map((item: any) => ({
+            id: item.id,
+            slug: item.slug || item.id,
+            name: item.name,
+            category: item.category,
+            ownerName: item.owner_name,
+            phoneNumber: item.phone_number,
+            latitude: item.latitude,
+            longitude: item.longitude,
+            description: item.description,
+            address: item.address,
+          }));
+          setUmkms(mappedUmkms);
+        }
+
+        // 2. Fetch Products
+        const { data: dbProducts, error: prodErr } = await supabase
+          .from('products')
+          .select('*, umkm_commodities(*)')
+          .order('created_at', { ascending: false });
+
+        if (!prodErr && dbProducts && dbProducts.length > 0) {
+          const mappedProds: Product[] = dbProducts.map((item: any) => ({
+            id: item.id,
+            umkmId: item.umkm_id,
+            productName: item.product_name,
+            price: item.price,
+            imageUrl: item.image_url,
+            description: item.description,
+            category: item.category,
+            isAvailable: item.is_available,
+            umkm: item.umkm_commodities
+              ? {
+                  id: item.umkm_commodities.id,
+                  slug: item.umkm_commodities.slug || item.umkm_commodities.id,
+                  name: item.umkm_commodities.name,
+                  category: item.umkm_commodities.category,
+                  ownerName: item.umkm_commodities.owner_name,
+                  phoneNumber: item.umkm_commodities.phone_number,
+                  latitude: item.umkm_commodities.latitude,
+                  longitude: item.umkm_commodities.longitude,
+                }
+              : null,
+          }));
+          setProducts(mappedProds);
+        }
+      } catch (e) {
+        console.warn('Fallback to static initial data:', e);
+      }
+    };
+
+    fetchHomepageData();
+  }, []);
+
+  const totalUmkms = umkms.length;
+  const totalProducts = products.length;
 
   return (
     <div className="space-y-16 pb-20">
@@ -52,7 +125,7 @@ export default function HomePage() {
         </div>
 
         {/* GIS Map Component */}
-        <MapWrapper commodities={INITIAL_UMKMS} center={[-8.6277, 116.4258]} zoom={14} />
+        <MapWrapper commodities={umkms} center={[-8.6277, 116.4258]} zoom={14} />
 
       </section>
 
@@ -83,7 +156,7 @@ export default function HomePage() {
         </div>
 
         {/* Product Grid Component */}
-        <ProductGrid products={INITIAL_PRODUCTS} />
+        <ProductGrid products={products} />
 
       </section>
 
