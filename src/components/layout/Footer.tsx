@@ -78,7 +78,7 @@ export default function Footer() {
             </h4>
             <div className="bg-slate-900/90 border border-slate-800 p-4 rounded-2xl text-xs space-y-3">
               <p className="text-slate-300 font-bold text-[11px] leading-snug">
-                Program Kerja GenBI (Generasi Baru Indonesia) Komisariat Universitas Hamzanwadi x BI Kediri/NTB
+                Program Kerja GenBI (Generasi Baru Indonesia) Komisariat Universitas Hamzanwadi
               </p>
               
               {/* Institutional Partner Logos */}
