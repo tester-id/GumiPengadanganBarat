@@ -248,7 +248,7 @@ export default function GisMap({
                       {/* Actions */}
                       <div className="pt-2 flex items-center gap-2 border-t border-slate-800">
                         <a
-                          href={`/umkm/${item.id}`}
+                          href={`/umkm/${item.slug || item.id}`}
                           className="flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded text-xs font-semibold flex items-center justify-center gap-1 transition-colors"
                         >
                           <ExternalLink className="w-3.5 h-3.5" />

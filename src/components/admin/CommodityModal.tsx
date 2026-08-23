@@ -15,6 +15,7 @@ interface CommodityModalProps {
 export default function CommodityModal({ isOpen, onClose, onSave, initialData }: CommodityModalProps) {
   const [formData, setFormData] = useState<Partial<UmkmCommodity>>({
     name: initialData?.name || '',
+    slug: initialData?.slug || '',
     category: initialData?.category || 'AGRICULTURE',
     ownerName: initialData?.ownerName || '',
     phoneNumber: initialData?.phoneNumber || '6281234567890',
@@ -30,7 +31,11 @@ export default function CommodityModal({ isOpen, onClose, onSave, initialData }:
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onSave(formData);
+    const generatedSlug = formData.slug || formData.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `umkm-${Date.now()}`;
+    onSave({
+      ...formData,
+      slug: generatedSlug,
+    });
     onClose();
   };
 
@@ -63,12 +68,30 @@ export default function CommodityModal({ isOpen, onClose, onSave, initialData }:
                 type="text"
                 required
                 value={formData.name || ''}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  const autoSlug = val.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+                  setFormData({ ...formData, name: val, slug: autoSlug });
+                }}
                 placeholder="Contoh: Tani Makmur Pengadangan"
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none"
               />
             </div>
 
+            <div>
+              <label className="block text-xs font-semibold text-slate-300 mb-1">URL Slug UMKM (Route /umkm/[slug]) *</label>
+              <input
+                type="text"
+                required
+                value={formData.slug || ''}
+                onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
+                placeholder="tani-makmur-pengadangan"
+                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm font-mono text-emerald-400 focus:border-emerald-500 outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">Kategori Komoditas *</label>
               <select
@@ -83,9 +106,7 @@ export default function CommodityModal({ isOpen, onClose, onSave, initialData }:
                 <option value="SERVICES">🔧 Jasa & Lainnya</option>
               </select>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-300 mb-1">Nama Pemilik / Pengelola *</label>
               <input
@@ -97,18 +118,18 @@ export default function CommodityModal({ isOpen, onClose, onSave, initialData }:
                 className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none"
               />
             </div>
+          </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Nomor WhatsApp (Format: 628xxx) *</label>
-              <input
-                type="text"
-                required
-                value={formData.phoneNumber || ''}
-                onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-                placeholder="6281234567890"
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none font-mono"
-              />
-            </div>
+          <div>
+            <label className="block text-xs font-semibold text-slate-300 mb-1">Nomor WhatsApp (Format: 628xxx) *</label>
+            <input
+              type="text"
+              required
+              value={formData.phoneNumber || ''}
+              onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
+              placeholder="6281234567890"
+              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none font-mono"
+            />
           </div>
 
           {/* Map Coordinates & Picker */}

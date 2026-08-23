@@ -33,9 +33,10 @@ CREATE TABLE IF NOT EXISTS public.profiles (
 ALTER TABLE public.profiles ALTER COLUMN created_at SET DEFAULT NOW();
 ALTER TABLE public.profiles ALTER COLUMN updated_at SET DEFAULT NOW();
 
--- 4. UMKM Commodities Table with PostGIS Geometry
+-- 4. UMKM Commodities Table with PostGIS Geometry & Unique Slug
 CREATE TABLE IF NOT EXISTS public.umkm_commodities (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug TEXT UNIQUE NOT NULL DEFAULT gen_random_uuid()::text,
     name TEXT NOT NULL,
     category commodity_category DEFAULT 'AGRICULTURE'::commodity_category NOT NULL,
     owner_name TEXT NOT NULL,
@@ -48,10 +49,12 @@ CREATE TABLE IF NOT EXISTS public.umkm_commodities (
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
+ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS slug TEXT UNIQUE;
 ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS geom geometry(Point, 4326);
 ALTER TABLE public.umkm_commodities ALTER COLUMN created_at SET DEFAULT NOW();
 ALTER TABLE public.umkm_commodities ALTER COLUMN updated_at SET DEFAULT NOW();
 
+CREATE INDEX IF NOT EXISTS umkm_commodities_slug_idx ON public.umkm_commodities (slug);
 CREATE INDEX IF NOT EXISTS umkm_commodities_geom_idx ON public.umkm_commodities USING GIST (geom);
 CREATE INDEX IF NOT EXISTS umkm_commodities_category_idx ON public.umkm_commodities (category);
 
@@ -90,6 +93,7 @@ CREATE TABLE IF NOT EXISTS public.heritage_sites (
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS heritage_sites_slug_idx ON public.heritage_sites (slug);
 CREATE INDEX IF NOT EXISTS heritage_sites_geom_idx ON public.heritage_sites USING GIST (geom);
 CREATE INDEX IF NOT EXISTS heritage_sites_trail_idx ON public.heritage_sites (order_in_trail);
 

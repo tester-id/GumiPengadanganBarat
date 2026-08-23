@@ -36,6 +36,7 @@ model Profile {
 
 model UmkmCommodity {
   id          String    @id @default(uuid())
+  slug        String    @unique
   name        String
   category    Category  @default(AGRICULTURE)
   ownerName   String    @map("owner_name")
@@ -49,27 +50,29 @@ model UmkmCommodity {
   products    Product[]
 
   @@index([category])
+  @@index([slug])
   @@map("umkm_commodities")
 }
 
 model HeritageSite {
-  id           String   @id @default(uuid())
-  slug         String   @unique
-  name         String
-  subcategory  String
-  orderInTrail Int      @map("order_in_trail")
-  latitude     Float
-  longitude    Float
-  address      String   @db.Text
-  shortDesc    String   @map("short_desc") @db.Text
-  fullNarrative String  @map("full_narrative") @db.Text
-  googleMapsUrl String  @map("google_maps_url")
-  imageUrl     String?  @map("image_url")
-  videoUrl     String?  @map("video_url")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id            String   @id @default(uuid())
+  slug          String   @unique
+  name          String
+  subcategory   String
+  orderInTrail  Int      @map("order_in_trail")
+  latitude      Float
+  longitude     Float
+  address       String   @db.Text
+  shortDesc     String   @map("short_desc") @db.Text
+  fullNarrative String   @map("full_narrative") @db.Text
+  googleMapsUrl String   @map("google_maps_url")
+  imageUrl      String?  @map("image_url")
+  videoUrl      String?  @map("video_url")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
 
   @@index([orderInTrail])
+  @@index([slug])
   @@map("heritage_sites")
 }
 

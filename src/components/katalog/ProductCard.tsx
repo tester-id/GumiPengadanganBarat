@@ -33,7 +33,7 @@ export default function ProductCard({ product }: ProductCardProps) {
   const ownerPhone = product.umkm?.phoneNumber || '6281234567890';
   const ownerName = product.umkm?.ownerName || 'Penjual Desa';
   const umkmName = product.umkm?.name || 'UMKM Pengadangan Barat';
-  const umkmId = product.umkmId || product.umkm?.id || '11111111-1111-1111-1111-111111111111';
+  const umkmSlugOrId = product.umkm?.slug || product.umkmId || product.umkm?.id || '11111111-1111-1111-1111-111111111111';
 
   // Construct High-Conversion WhatsApp Message Template
   const waMessage = `Halo ${ownerName} (${umkmName}),\n\nSaya tertarik memesan produk berikut dari E-Katalog Gumi Pengadangan Barat:\n- Produk: *${product.productName}*\n- Harga: *${formattedPrice}*\n\nMohon informasi ketersediaan stok dan alamat pengirimannya. Terima kasih!`;
@@ -83,9 +83,9 @@ export default function ProductCard({ product }: ProductCardProps) {
       <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
         <div className="space-y-2">
           
-          {/* Owner & UMKM Attribution - Click to detail */}
+          {/* Owner & UMKM Attribution - Click to detail using slug */}
           <Link
-            href={`/umkm/${umkmId}`}
+            href={`/umkm/${umkmSlugOrId}`}
             className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:text-emerald-300 font-medium group/link"
           >
             <Store className="w-3.5 h-3.5 shrink-0" />

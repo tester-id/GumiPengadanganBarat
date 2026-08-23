@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useParams, notFound } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
+import { createClient } from '@/lib/supabase/client';
 import { INITIAL_UMKMS, INITIAL_PRODUCTS } from '@/lib/dummy-data';
+import { UmkmCommodity, Product } from '@/lib/types';
 import MapWrapper from '@/components/map/MapWrapper';
 import ProductCard from '@/components/katalog/ProductCard';
 import { Badge } from '@/components/ui/badge';
@@ -33,11 +35,80 @@ import {
 
 export default function UmkmDetailPage() {
   const params = useParams();
-  const id = params?.id as string;
+  const idOrSlug = params?.id as string;
 
-  // Search in initial dataset or fallback
-  const umkm = INITIAL_UMKMS.find((u) => u.id === id) || INITIAL_UMKMS[0];
-  const products = INITIAL_PRODUCTS.filter((p) => p.umkmId === umkm.id);
+  // Local fallback initial search
+  const localInitialUmkm =
+    INITIAL_UMKMS.find((u) => u.slug === idOrSlug || u.id === idOrSlug) || INITIAL_UMKMS[0];
+  const localInitialProducts = INITIAL_PRODUCTS.filter(
+    (p) => p.umkmId === localInitialUmkm.id || p.umkm?.slug === localInitialUmkm.slug
+  );
+
+  const [umkm, setUmkm] = useState<UmkmCommodity>(localInitialUmkm);
+  const [products, setProducts] = useState<Product[]>(localInitialProducts);
+
+  useEffect(() => {
+    const fetchUmkmFromSupabase = async () => {
+      if (!idOrSlug) return;
+      try {
+        const supabase = createClient();
+        
+        // Query by slug OR by id
+        const { data: dbUmkm, error } = await supabase
+          .from('umkm_commodities')
+          .select('*')
+          .or(`slug.eq.${idOrSlug},id.eq.${idOrSlug}`)
+          .single();
+
+        if (!error && dbUmkm) {
+          const mappedUmkm: UmkmCommodity = {
+            id: dbUmkm.id,
+            slug: dbUmkm.slug || dbUmkm.id,
+            name: dbUmkm.name,
+            category: dbUmkm.category,
+            ownerName: dbUmkm.owner_name,
+            phoneNumber: dbUmkm.phone_number,
+            latitude: dbUmkm.latitude,
+            longitude: dbUmkm.longitude,
+            description: dbUmkm.description,
+            address: dbUmkm.address,
+            galleryImages: localInitialUmkm.galleryImages,
+            socialLinks: localInitialUmkm.socialLinks,
+            videoUrl: localInitialUmkm.videoUrl,
+            establishedYear: localInitialUmkm.establishedYear,
+            operatingHours: localInitialUmkm.operatingHours,
+          };
+
+          setUmkm(mappedUmkm);
+
+          // Fetch products for this UMKM
+          const { data: dbProds } = await supabase
+            .from('products')
+            .select('*')
+            .eq('umkm_id', dbUmkm.id);
+
+          if (dbProds && dbProds.length > 0) {
+            const mappedProds: Product[] = dbProds.map((item: any) => ({
+              id: item.id,
+              umkmId: item.umkm_id,
+              productName: item.product_name,
+              price: item.price,
+              imageUrl: item.image_url,
+              description: item.description,
+              category: item.category,
+              isAvailable: item.is_available,
+              umkm: mappedUmkm,
+            }));
+            setProducts(mappedProds);
+          }
+        }
+      } catch (err) {
+        console.warn('Fallback to local UMKM data:', err);
+      }
+    };
+
+    fetchUmkmFromSupabase();
+  }, [idOrSlug]);
 
   const heroRef = useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({

@@ -9,6 +9,7 @@ export interface SocialMediaLinks {
 
 export interface UmkmCommodity {
   id: string;
+  slug: string;
   name: string;
   category: Category;
   ownerName: string;

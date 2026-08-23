@@ -91,6 +91,7 @@ export default function AdminDashboardPage() {
       if (!umkmErr && dbUmkms && dbUmkms.length > 0) {
         const mappedUmkms: UmkmCommodity[] = dbUmkms.map((item: any) => ({
           id: item.id,
+          slug: item.slug || item.id,
           name: item.name,
           category: item.category,
           ownerName: item.owner_name,
@@ -122,6 +123,7 @@ export default function AdminDashboardPage() {
           umkm: item.umkm_commodities
             ? {
                 id: item.umkm_commodities.id,
+                slug: item.umkm_commodities.slug || item.umkm_commodities.id,
                 name: item.umkm_commodities.name,
                 category: item.umkm_commodities.category,
                 ownerName: item.umkm_commodities.owner_name,
@@ -184,7 +186,10 @@ export default function AdminDashboardPage() {
   // Commodity Handlers
   const handleSaveCommodity = async (data: Partial<UmkmCommodity>) => {
     const supabase = createClient();
+    const autoSlug = data.slug || data.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `umkm-${Date.now()}`;
+
     const payload = {
+      slug: autoSlug,
       name: data.name || 'UMKM Baru',
       category: data.category || 'AGRICULTURE',
       owner_name: data.ownerName || 'Pemilik',
@@ -197,13 +202,14 @@ export default function AdminDashboardPage() {
 
     if (editingCommodity) {
       setUmkms((prev) =>
-        prev.map((item) => (item.id === editingCommodity.id ? ({ ...item, ...data } as UmkmCommodity) : item))
+        prev.map((item) => (item.id === editingCommodity.id ? ({ ...item, ...data, slug: autoSlug } as UmkmCommodity) : item))
       );
       await supabase.from('umkm_commodities').update(payload).eq('id', editingCommodity.id);
     } else {
       const newId = `umkm-${Date.now()}`;
       const newCommodity: UmkmCommodity = {
         id: newId,
+        slug: autoSlug,
         name: payload.name,
         category: payload.category as any,
         ownerName: payload.owner_name,
@@ -509,7 +515,7 @@ export default function AdminDashboardPage() {
             <table className="w-full text-left text-xs text-slate-300">
               <thead className="bg-slate-900/90 text-slate-400 uppercase font-semibold border-b border-slate-800">
                 <tr>
-                  <th className="px-6 py-4">Nama UMKM</th>
+                  <th className="px-6 py-4">Nama & Slug UMKM</th>
                   <th className="px-6 py-4">Kategori</th>
                   <th className="px-6 py-4">Pemilik & Kontak WA</th>
                   <th className="px-6 py-4">Koordinat GIS</th>
@@ -521,7 +527,7 @@ export default function AdminDashboardPage() {
                   <tr key={item.id} className="hover:bg-slate-900/40 transition-colors">
                     <td className="px-6 py-4">
                       <span className="font-bold text-white text-sm block">{item.name}</span>
-                      <span className="text-slate-500 text-[11px]">{item.address || 'Pengadangan Barat'}</span>
+                      <span className="text-emerald-400 font-mono text-[11px]">/umkm/{item.slug}</span>
                     </td>
                     <td className="px-6 py-4">
                       <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-slate-800 text-emerald-400 border border-emerald-500/20">

@@ -3,6 +3,7 @@ import { UmkmCommodity, Product } from './types';
 export const INITIAL_UMKMS: UmkmCommodity[] = [
   {
     id: '11111111-1111-1111-1111-111111111111',
+    slug: 'tani-makmur-pengadangan',
     name: 'Tani Makmur Pengadangan',
     category: 'AGRICULTURE',
     ownerName: 'H. Amaq Sutrisno',
@@ -28,6 +29,7 @@ export const INITIAL_UMKMS: UmkmCommodity[] = [
   },
   {
     id: '22222222-2222-2222-2222-222222222222',
+    slug: 'tenun-ikat-sasak-tradisional',
     name: 'Tenun Ikat Sasak Tradisional',
     category: 'CRAFTS',
     ownerName: 'Ibu Inaq Maryam',
@@ -51,6 +53,7 @@ export const INITIAL_UMKMS: UmkmCommodity[] = [
   },
   {
     id: '33333333-3333-3333-3333-333333333333',
+    slug: 'dapur-kopi-kuliner-sasak',
     name: 'Dapur Kopi & Kuliner Sasak',
     category: 'CULINARY',
     ownerName: 'Papuq Ridwan',
@@ -74,6 +77,7 @@ export const INITIAL_UMKMS: UmkmCommodity[] = [
   },
   {
     id: '44444444-4444-4444-4444-444444444444',
+    slug: 'ternak-kambing-etawa-barokah',
     name: 'Ternak Kambing Etawa Barokah',
     category: 'LIVESTOCK',
     ownerName: 'Bapak Ruslan',
@@ -95,6 +99,7 @@ export const INITIAL_UMKMS: UmkmCommodity[] = [
   },
   {
     id: '55555555-5555-5555-5555-555555555555',
+    slug: 'bengkel-las-komunitas-jaya',
     name: 'Bengkel & Las Komunitas Jaya',
     category: 'SERVICES',
     ownerName: 'Mas Agus',
