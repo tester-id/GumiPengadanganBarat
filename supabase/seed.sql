@@ -1,9 +1,56 @@
 -- ==============================================================================
--- GUMI PENGADANGAN BARAT - COMPLETE SUPABASE DATABASE SEED DATA
+-- GUMI PENGADANGAN BARAT - FAIL-SAFE SUPABASE DDL & SEED DATA SCRIPT
 -- ==============================================================================
--- Run this script in Supabase SQL Editor to populate real production data.
+-- Run this script in Supabase SQL Editor to add missing columns and populate data.
 
--- 1. Populate UMKM Commodities (umkm_commodities)
+-- 1. Ensure PostGIS & Extensions
+CREATE EXTENSION IF NOT EXISTS postgis;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- 2. Ensure Categories Enum Includes HERITAGE
+DO $$ BEGIN
+    ALTER TYPE commodity_category ADD VALUE IF NOT EXISTS 'HERITAGE';
+EXCEPTION
+    WHEN duplicate_object THEN null;
+END $$;
+
+-- 3. Add 'slug' column to umkm_commodities if it does not exist yet
+ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS slug TEXT;
+
+-- Generate default slugs for any existing rows that have NULL slug
+UPDATE public.umkm_commodities 
+SET slug = LOWER(REPLACE(name, ' ', '-')) 
+WHERE slug IS NULL;
+
+-- Add UNIQUE constraint on slug if not already present
+DO $$ BEGIN
+    ALTER TABLE public.umkm_commodities ADD CONSTRAINT umkm_commodities_slug_key UNIQUE (slug);
+EXCEPTION
+    WHEN duplicate_object THEN null;
+    WHEN others THEN null;
+END $$;
+
+-- 4. Create heritage_sites table if it does not exist yet
+CREATE TABLE IF NOT EXISTS public.heritage_sites (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    subcategory TEXT NOT NULL,
+    order_in_trail INT NOT NULL,
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    address TEXT NOT NULL,
+    short_desc TEXT NOT NULL,
+    full_narrative TEXT NOT NULL,
+    google_maps_url TEXT NOT NULL,
+    image_url TEXT,
+    video_url TEXT,
+    geom geometry(Point, 4326),
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+-- 5. Populate / Upsert UMKM Commodities (umkm_commodities)
 INSERT INTO public.umkm_commodities (id, slug, name, category, owner_name, phone_number, latitude, longitude, description, address)
 VALUES
   (
@@ -77,7 +124,7 @@ ON CONFLICT (id) DO UPDATE SET
   description = EXCLUDED.description,
   address = EXCLUDED.address;
 
--- 2. Populate E-Katalog Products (products)
+-- 6. Populate / Upsert E-Katalog Products (products)
 INSERT INTO public.products (id, umkm_id, product_name, price, image_url, description, category, is_available)
 VALUES
   (
@@ -149,7 +196,7 @@ ON CONFLICT (id) DO UPDATE SET
   category = EXCLUDED.category,
   is_available = EXCLUDED.is_available;
 
--- 3. Populate Wisata Sejarah & Religi (heritage_sites)
+-- 7. Populate / Upsert Wisata Sejarah & Religi (heritage_sites)
 INSERT INTO public.heritage_sites (id, slug, name, subcategory, order_in_trail, latitude, longitude, address, short_desc, full_narrative, google_maps_url, image_url, video_url)
 VALUES
   (

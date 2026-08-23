@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS public.umkm_commodities (
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
-ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS slug TEXT UNIQUE;
+ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS slug TEXT;
 ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS geom geometry(Point, 4326);
 ALTER TABLE public.umkm_commodities ALTER COLUMN created_at SET DEFAULT NOW();
 ALTER TABLE public.umkm_commodities ALTER COLUMN updated_at SET DEFAULT NOW();
