@@ -4,9 +4,11 @@ import React, { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { INITIAL_UMKMS, INITIAL_PRODUCTS } from '@/lib/dummy-data';
-import { UmkmCommodity, Product } from '@/lib/types';
+import { INITIAL_HERITAGE_SITES } from '@/lib/heritage-data';
+import { UmkmCommodity, Product, HeritageSite } from '@/lib/types';
 import CommodityModal from '@/components/admin/CommodityModal';
 import ProductModal from '@/components/admin/ProductModal';
+import HeritageSiteModal from '@/components/admin/HeritageSiteModal';
 import {
   Shield,
   Plus,
@@ -18,6 +20,9 @@ import {
   Store,
   Loader2,
   UserCheck,
+  ScrollText,
+  QrCode,
+  ExternalLink,
 } from 'lucide-react';
 
 export default function AdminDashboardPage() {
@@ -27,8 +32,9 @@ export default function AdminDashboardPage() {
 
   const [umkms, setUmkms] = useState<UmkmCommodity[]>(INITIAL_UMKMS);
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const [heritageSites, setHeritageSites] = useState<HeritageSite[]>(INITIAL_HERITAGE_SITES);
 
-  const [activeTab, setActiveTab] = useState<'UMKM' | 'PRODUCTS'>('UMKM');
+  const [activeTab, setActiveTab] = useState<'UMKM' | 'PRODUCTS' | 'HERITAGE'>('UMKM');
 
   // Modals
   const [isCommodityModalOpen, setIsCommodityModalOpen] = useState(false);
@@ -36,6 +42,9 @@ export default function AdminDashboardPage() {
 
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
+  const [isHeritageModalOpen, setIsHeritageModalOpen] = useState(false);
+  const [editingHeritage, setEditingHeritage] = useState<HeritageSite | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -136,6 +145,44 @@ export default function AdminDashboardPage() {
     }
   };
 
+  // Heritage Site Handlers
+  const handleSaveHeritage = (data: Partial<HeritageSite>) => {
+    if (editingHeritage) {
+      setHeritageSites((prev) =>
+        prev.map((item) => (item.id === editingHeritage.id ? ({ ...item, ...data } as HeritageSite) : item))
+      );
+    } else {
+      const slugVal = data.slug || data.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `situs-${Date.now()}`;
+      const newSite: HeritageSite = {
+        id: `heritage-${Date.now()}`,
+        slug: slugVal,
+        name: data.name || 'Situs Sejarah Baru',
+        category: 'HERITAGE',
+        subcategory: data.subcategory || 'Situs Bersejarah',
+        orderInTrail: data.orderInTrail || heritageSites.length + 1,
+        latitude: data.latitude || -8.6277,
+        longitude: data.longitude || 116.4258,
+        address: data.address || 'Pengadangan Barat',
+        shortDescription: data.shortDescription || 'Deskripsi situs...',
+        fullNarrative: data.fullNarrative || 'Narasi lengkap...',
+        historicalHighlights: data.historicalHighlights || [data.shortDescription || 'Situs Bersejarah'],
+        keyArtifactsOrRelics: data.keyArtifactsOrRelics || [],
+        googleMapsUrl: data.googleMapsUrl || 'https://maps.google.com',
+        galleryImages: data.galleryImages || [],
+        videoUrl: data.videoUrl,
+        qrCodeValue: `https://gumipengadanganbarat.desa.id/wisata-sejarah/${slugVal}`,
+      };
+      setHeritageSites((prev) => [...prev, newSite].sort((a, b) => a.orderInTrail - b.orderInTrail));
+    }
+    setEditingHeritage(null);
+  };
+
+  const handleDeleteHeritage = (id: string) => {
+    if (confirm('Apakah Anda yakin ingin menghapus data situs sejarah ini?')) {
+      setHeritageSites((prev) => prev.filter((item) => item.id !== id));
+    }
+  };
+
   if (isAuthenticated === null) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center text-slate-400 gap-3">
@@ -149,7 +196,7 @@ export default function AdminDashboardPage() {
     <div className="min-h-screen py-10 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
       
       {/* Top Bar Header */}
-      <div className="glass-panel p-6 rounded-3xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+      <div className="glass-panel p-6 rounded-3xl flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border border-slate-800">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-lg shadow-emerald-950">
             <Shield className="w-6 h-6" />
@@ -198,13 +245,13 @@ export default function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="glass-card p-5 rounded-2xl border border-blue-500/20 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center">
-            <MapPin className="w-6 h-6" />
+        <div className="glass-card p-5 rounded-2xl border border-amber-500/30 flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-amber-500/20 text-amber-300 flex items-center justify-center">
+            <ScrollText className="w-6 h-6" />
           </div>
           <div>
-            <span className="text-xs text-slate-400 block font-medium">Titik Koordinat GIS</span>
-            <span className="text-2xl font-black text-white">{umkms.length} Pins Active</span>
+            <span className="text-xs text-slate-400 block font-medium">Situs Wisata Sejarah</span>
+            <span className="text-2xl font-black text-amber-400">{heritageSites.length} Titik Ziarah</span>
           </div>
         </div>
       </div>
@@ -213,33 +260,46 @@ export default function AdminDashboardPage() {
       <div className="flex flex-col sm:flex-row justify-between items-center gap-4 border-b border-slate-800 pb-4">
         
         {/* Navigation Tabs */}
-        <div className="flex items-center gap-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-800 w-full sm:w-auto">
+        <div className="flex items-center gap-2 bg-slate-900/90 p-1.5 rounded-2xl border border-slate-800 w-full sm:w-auto overflow-x-auto">
           <button
             onClick={() => setActiveTab('UMKM')}
-            className={`px-5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${
               activeTab === 'UMKM'
                 ? 'bg-emerald-500 text-slate-950 shadow-lg shadow-emerald-950'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
             <MapPin className="w-4 h-4" />
-            Data UMKM & Koordinat GIS ({umkms.length})
+            Data UMKM ({umkms.length})
           </button>
+
           <button
             onClick={() => setActiveTab('PRODUCTS')}
-            className={`px-5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${
               activeTab === 'PRODUCTS'
                 ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-950'
                 : 'text-slate-400 hover:text-white'
             }`}
           >
             <ShoppingBag className="w-4 h-4" />
-            Data Produk E-Katalog ({products.length})
+            Produk E-Katalog ({products.length})
+          </button>
+
+          <button
+            onClick={() => setActiveTab('HERITAGE')}
+            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 whitespace-nowrap ${
+              activeTab === 'HERITAGE'
+                ? 'bg-amber-500 text-slate-950 shadow-lg shadow-amber-950'
+                : 'text-slate-400 hover:text-white'
+            }`}
+          >
+            <ScrollText className="w-4 h-4" />
+            Data Wisata Sejarah ({heritageSites.length})
           </button>
         </div>
 
         {/* Action Button */}
-        {activeTab === 'UMKM' ? (
+        {activeTab === 'UMKM' && (
           <button
             onClick={() => {
               setEditingCommodity(null);
@@ -250,7 +310,9 @@ export default function AdminDashboardPage() {
             <Plus className="w-4 h-4" />
             Tambah UMKM Baru
           </button>
-        ) : (
+        )}
+
+        {activeTab === 'PRODUCTS' && (
           <button
             onClick={() => {
               setEditingProduct(null);
@@ -260,6 +322,19 @@ export default function AdminDashboardPage() {
           >
             <Plus className="w-4 h-4" />
             Tambah Produk Baru
+          </button>
+        )}
+
+        {activeTab === 'HERITAGE' && (
+          <button
+            onClick={() => {
+              setEditingHeritage(null);
+              setIsHeritageModalOpen(true);
+            }}
+            className="w-full sm:w-auto px-4 py-2.5 bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs rounded-xl shadow-lg flex items-center justify-center gap-2 transition-all"
+          >
+            <Plus className="w-4 h-4" />
+            Tambah Situs Sejarah Baru
           </button>
         )}
 
@@ -401,6 +476,81 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {/* Tab 3: Wisata Sejarah Table */}
+      {activeTab === 'HERITAGE' && (
+        <div className="glass-panel rounded-3xl overflow-hidden border border-slate-800">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs text-slate-300">
+              <thead className="bg-slate-900/90 text-slate-400 uppercase font-semibold border-b border-slate-800">
+                <tr>
+                  <th className="px-6 py-4">Urutan & Nama Situs</th>
+                  <th className="px-6 py-4">Subkategori</th>
+                  <th className="px-6 py-4">Koordinat Spasial</th>
+                  <th className="px-6 py-4">Foto & QR Code</th>
+                  <th className="px-6 py-4 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/60">
+                {heritageSites.map((site) => (
+                  <tr key={site.id} className="hover:bg-slate-900/40 transition-colors">
+                    <td className="px-6 py-4 flex items-center gap-3">
+                      <span className="w-7 h-7 rounded-xl bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center shrink-0">
+                        {site.orderInTrail}
+                      </span>
+                      <div>
+                        <span className="font-bold text-white text-sm block">{site.name}</span>
+                        <span className="text-slate-500 font-mono text-[11px]">/wisata-sejarah/{site.slug}</span>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className="px-2.5 py-1 rounded-md text-[10px] font-bold bg-amber-950 text-amber-400 border border-amber-800/60">
+                        {site.subcategory}
+                      </span>
+                    </td>
+                    <td className="px-6 py-4 font-mono text-[11px] text-slate-400">
+                      Lat: {site.latitude.toFixed(4)} <br />
+                      Lng: {site.longitude.toFixed(4)}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className="text-slate-300 font-medium block">
+                        {site.galleryImages?.length || 0} Foto Dokumentasi
+                      </span>
+                      <a
+                        href={site.qrCodeValue}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-[10px] text-amber-400 hover:underline inline-flex items-center gap-1 mt-0.5"
+                      >
+                        <QrCode className="w-3 h-3" /> QR Plakat Link <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    </td>
+                    <td className="px-6 py-4 text-right">
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          onClick={() => {
+                            setEditingHeritage(site);
+                            setIsHeritageModalOpen(true);
+                          }}
+                          className="p-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition-colors"
+                        >
+                          <Edit2 className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteHeritage(site.id)}
+                          className="p-2 bg-rose-950/60 hover:bg-rose-900 text-rose-300 rounded-lg transition-colors"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Modals */}
       <CommodityModal
         isOpen={isCommodityModalOpen}
@@ -415,6 +565,13 @@ export default function AdminDashboardPage() {
         onSave={handleSaveProduct}
         initialData={editingProduct}
         umkmList={umkms}
+      />
+
+      <HeritageSiteModal
+        isOpen={isHeritageModalOpen}
+        onClose={() => setIsHeritageModalOpen(false)}
+        onSave={handleSaveHeritage}
+        initialData={editingHeritage}
       />
 
     </div>

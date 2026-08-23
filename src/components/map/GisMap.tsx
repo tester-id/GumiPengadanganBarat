@@ -21,6 +21,7 @@ const CATEGORY_COLORS: Record<Category, { bg: string; border: string; text: stri
   CULINARY: { bg: 'bg-amber-500', border: 'border-amber-300', text: 'text-amber-400', hex: '#f59e0b' },
   SERVICES: { bg: 'bg-purple-500', border: 'border-purple-300', text: 'text-purple-400', hex: '#8b5cf6' },
   LIVESTOCK: { bg: 'bg-rose-500', border: 'border-rose-300', text: 'text-rose-400', hex: '#ef4444' },
+  HERITAGE: { bg: 'bg-amber-600', border: 'border-amber-400', text: 'text-amber-400', hex: '#d97706' },
 };
 
 const CATEGORY_LABELS: Record<Category, string> = {
@@ -29,6 +30,7 @@ const CATEGORY_LABELS: Record<Category, string> = {
   CULINARY: 'Kuliner & Olahan',
   SERVICES: 'Jasa & Bengkel',
   LIVESTOCK: 'Peternakan',
+  HERITAGE: 'Wisata Sejarah & Religi',
 };
 
 // Helper function to create SVG DivIcons for Leaflet markers
@@ -140,7 +142,7 @@ export default function GisMap({
               Semua ({commodities.length})
             </button>
 
-            {(['AGRICULTURE', 'CRAFTS', 'CULINARY', 'LIVESTOCK', 'SERVICES'] as Category[]).map((cat) => {
+            {(['AGRICULTURE', 'CRAFTS', 'CULINARY', 'LIVESTOCK', 'SERVICES', 'HERITAGE'] as Category[]).map((cat) => {
               const count = commodities.filter((c) => c.category === cat).length;
               const style = CATEGORY_COLORS[cat];
               const isSelected = selectedCategory === cat;

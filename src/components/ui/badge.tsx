@@ -13,6 +13,7 @@ const CATEGORY_STYLES: Record<Category, string> = {
   CULINARY: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
   SERVICES: 'bg-purple-500/10 border-purple-500/30 text-purple-400',
   LIVESTOCK: 'bg-rose-500/10 border-rose-500/30 text-rose-400',
+  HERITAGE: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
 };
 
 export function Badge({ className, variant = 'emerald', category, children, ...props }: BadgeProps) {

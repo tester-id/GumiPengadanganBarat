@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
-import { MapPin, ShoppingBag, Shield, Compass, ChevronRight } from 'lucide-react';
+import { MapPin, ShoppingBag, Shield, Compass, ChevronRight, ScrollText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 export default function Navbar() {
@@ -32,6 +32,7 @@ export default function Navbar() {
     { href: '/', label: 'Beranda', icon: Compass, color: 'text-emerald-400' },
     { href: '/#gis-map', label: 'Peta GIS UMKM', icon: MapPin, color: 'text-emerald-400' },
     { href: '/katalog', label: 'E-Katalog Produk', icon: ShoppingBag, color: 'text-amber-400' },
+    { href: '/wisata-sejarah', label: 'Wisata Sejarah', icon: ScrollText, color: 'text-amber-400' },
   ];
 
   return (
@@ -83,7 +84,7 @@ export default function Navbar() {
                   <motion.div
                     whileHover={{ scale: 1.03 }}
                     whileTap={{ scale: 0.97 }}
-                    className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+                    className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 ${
                       isActive
                         ? 'bg-emerald-950/80 text-emerald-300 border border-emerald-800/80 shadow-inner'
                         : 'text-slate-300 hover:text-white hover:bg-slate-900/80'
@@ -130,7 +131,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Mobile Animated Drawer Menu - Doherty Threshold & Parallax Style */}
+      {/* Mobile Animated Drawer Menu */}
       <AnimatePresence>
         {isOpen && (
           <motion.div

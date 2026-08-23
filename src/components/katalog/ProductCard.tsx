@@ -16,6 +16,7 @@ const CATEGORY_BADGES: Record<Category, { bg: string; text: string }> = {
   CULINARY: { bg: 'bg-amber-500/10 border-amber-500/30 text-amber-400', text: 'Kuliner' },
   SERVICES: { bg: 'bg-purple-500/10 border-purple-500/30 text-purple-400', text: 'Jasa' },
   LIVESTOCK: { bg: 'bg-rose-500/10 border-rose-500/30 text-rose-400', text: 'Peternakan' },
+  HERITAGE: { bg: 'bg-amber-500/10 border-amber-500/30 text-amber-400', text: 'Wisata Sejarah' },
 };
 
 export default function ProductCard({ product }: ProductCardProps) {

@@ -1,4 +1,4 @@
-export type Category = 'AGRICULTURE' | 'CRAFTS' | 'CULINARY' | 'SERVICES' | 'LIVESTOCK';
+export type Category = 'AGRICULTURE' | 'CRAFTS' | 'CULINARY' | 'SERVICES' | 'LIVESTOCK' | 'HERITAGE';
 
 export interface SocialMediaLinks {
   instagram?: string;
@@ -22,6 +22,28 @@ export interface UmkmCommodity {
   videoUrl?: string | null;
   establishedYear?: string | null;
   operatingHours?: string | null;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface HeritageSite {
+  id: string;
+  slug: string;
+  name: string;
+  category: 'HERITAGE';
+  subcategory: string;
+  orderInTrail: number;
+  latitude: number;
+  longitude: number;
+  address: string;
+  shortDescription: string;
+  fullNarrative: string;
+  historicalHighlights: string[];
+  keyArtifactsOrRelics?: string[];
+  googleMapsUrl: string;
+  galleryImages: string[];
+  videoUrl?: string | null;
+  qrCodeValue: string;
   createdAt?: string;
   updatedAt?: string;
 }

@@ -15,7 +15,7 @@ EXCEPTION
 END $$;
 
 DO $$ BEGIN
-    CREATE TYPE commodity_category AS ENUM ('AGRICULTURE', 'CRAFTS', 'CULINARY', 'SERVICES', 'LIVESTOCK');
+    ALTER TYPE commodity_category ADD VALUE IF NOT EXISTS 'HERITAGE';
 EXCEPTION
     WHEN duplicate_object THEN null;
 END $$;
@@ -30,7 +30,6 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
--- Ensure column defaults for Prisma compatibility
 ALTER TABLE public.profiles ALTER COLUMN created_at SET DEFAULT NOW();
 ALTER TABLE public.profiles ALTER COLUMN updated_at SET DEFAULT NOW();
 
@@ -49,12 +48,10 @@ CREATE TABLE IF NOT EXISTS public.umkm_commodities (
     updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
 );
 
--- Ensure PostGIS geom column exists & defaults exist
 ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS geom geometry(Point, 4326);
 ALTER TABLE public.umkm_commodities ALTER COLUMN created_at SET DEFAULT NOW();
 ALTER TABLE public.umkm_commodities ALTER COLUMN updated_at SET DEFAULT NOW();
 
--- Spatial GIST Index for Ultra-Fast Radius and Bounding Box GIS Queries
 CREATE INDEX IF NOT EXISTS umkm_commodities_geom_idx ON public.umkm_commodities USING GIST (geom);
 CREATE INDEX IF NOT EXISTS umkm_commodities_category_idx ON public.umkm_commodities (category);
 
@@ -73,7 +70,44 @@ CREATE TRIGGER trg_update_umkm_geom
     FOR EACH ROW
     EXECUTE FUNCTION update_umkm_geom();
 
--- 5. Products Table (E-Katalog)
+-- 5. Heritage Sites Table (Wisata Sejarah & Religi)
+CREATE TABLE IF NOT EXISTS public.heritage_sites (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    slug TEXT UNIQUE NOT NULL,
+    name TEXT NOT NULL,
+    subcategory TEXT NOT NULL,
+    order_in_trail INT NOT NULL,
+    latitude DOUBLE PRECISION NOT NULL,
+    longitude DOUBLE PRECISION NOT NULL,
+    address TEXT NOT NULL,
+    short_desc TEXT NOT NULL,
+    full_narrative TEXT NOT NULL,
+    google_maps_url TEXT NOT NULL,
+    image_url TEXT,
+    video_url TEXT,
+    geom geometry(Point, 4326),
+    created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,
+    updated_at TIMESTAMPTZ DEFAULT NOW() NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS heritage_sites_geom_idx ON public.heritage_sites USING GIST (geom);
+CREATE INDEX IF NOT EXISTS heritage_sites_trail_idx ON public.heritage_sites (order_in_trail);
+
+CREATE OR REPLACE FUNCTION update_heritage_geom()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.geom = ST_SetSRID(ST_MakePoint(NEW.longitude, NEW.latitude), 4326);
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_update_heritage_geom ON public.heritage_sites;
+CREATE TRIGGER trg_update_heritage_geom
+    BEFORE INSERT OR UPDATE OF latitude, longitude ON public.heritage_sites
+    FOR EACH ROW
+    EXECUTE FUNCTION update_heritage_geom();
+
+-- 6. Products Table (E-Katalog)
 CREATE TABLE IF NOT EXISTS public.products (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     umkm_id UUID NOT NULL REFERENCES public.umkm_commodities(id) ON DELETE CASCADE,
@@ -93,7 +127,7 @@ ALTER TABLE public.products ALTER COLUMN updated_at SET DEFAULT NOW();
 CREATE INDEX IF NOT EXISTS products_umkm_id_idx ON public.products(umkm_id);
 CREATE INDEX IF NOT EXISTS products_category_idx ON public.products(category);
 
--- 6. Trigger for Automatic Updated_At Timestamping
+-- 7. Triggers for Automatic Updated_At Timestamps
 CREATE OR REPLACE FUNCTION set_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -108,10 +142,13 @@ CREATE TRIGGER trg_profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH
 DROP TRIGGER IF EXISTS trg_umkm_updated_at ON public.umkm_commodities;
 CREATE TRIGGER trg_umkm_updated_at BEFORE UPDATE ON public.umkm_commodities FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
+DROP TRIGGER IF EXISTS trg_heritage_updated_at ON public.heritage_sites;
+CREATE TRIGGER trg_heritage_updated_at BEFORE UPDATE ON public.heritage_sites FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+
 DROP TRIGGER IF EXISTS trg_products_updated_at ON public.products;
 CREATE TRIGGER trg_products_updated_at BEFORE UPDATE ON public.products FOR EACH ROW EXECUTE FUNCTION set_updated_at();
 
--- 7. Supabase Auth Automatic Profile Creation (Bulletproof & Search-Path Safe)
+-- 8. Supabase Auth Automatic Profile Creation (Fail-Safe & Search-Path Safe)
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -139,47 +176,23 @@ CREATE TRIGGER on_auth_user_created
     FOR EACH ROW
     EXECUTE FUNCTION public.handle_new_user();
 
--- 8. ROW LEVEL SECURITY (RLS) POLICIES
+-- 9. ROW LEVEL SECURITY (RLS) POLICIES
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.umkm_commodities ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.heritage_sites ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 
--- Clean up existing policies before re-creating
 DROP POLICY IF EXISTS "Public profiles are viewable by everyone" ON public.profiles;
 DROP POLICY IF EXISTS "Public commodities are viewable by everyone" ON public.umkm_commodities;
+DROP POLICY IF EXISTS "Public heritage sites are viewable by everyone" ON public.heritage_sites;
 DROP POLICY IF EXISTS "Public products are viewable by everyone" ON public.products;
-DROP POLICY IF EXISTS "Admins/Users can insert commodities" ON public.umkm_commodities;
-DROP POLICY IF EXISTS "Admins/Users can update commodities" ON public.umkm_commodities;
-DROP POLICY IF EXISTS "Admins/Users can delete commodities" ON public.umkm_commodities;
-DROP POLICY IF EXISTS "Admins/Users can insert products" ON public.products;
-DROP POLICY IF EXISTS "Admins/Users can update products" ON public.products;
-DROP POLICY IF EXISTS "Admins/Users can delete products" ON public.products;
 
--- Public Read Access
 CREATE POLICY "Public profiles are viewable by everyone" ON public.profiles FOR SELECT USING (true);
 CREATE POLICY "Public commodities are viewable by everyone" ON public.umkm_commodities FOR SELECT USING (true);
+CREATE POLICY "Public heritage sites are viewable by everyone" ON public.heritage_sites FOR SELECT USING (true);
 CREATE POLICY "Public products are viewable by everyone" ON public.products FOR SELECT USING (true);
 
--- Authenticated Users Write Access
-CREATE POLICY "Admins/Users can insert commodities" ON public.umkm_commodities FOR INSERT WITH CHECK (auth.role() = 'authenticated');
-CREATE POLICY "Admins/Users can update commodities" ON public.umkm_commodities FOR UPDATE USING (auth.role() = 'authenticated');
-CREATE POLICY "Admins/Users can delete commodities" ON public.umkm_commodities FOR DELETE USING (auth.role() = 'authenticated');
-
-CREATE POLICY "Admins/Users can insert products" ON public.products FOR INSERT WITH CHECK (auth.role() = 'authenticated');
-CREATE POLICY "Admins/Users can update products" ON public.products FOR UPDATE USING (auth.role() = 'authenticated');
-CREATE POLICY "Admins/Users can delete products" ON public.products FOR DELETE USING (auth.role() = 'authenticated');
-
--- 9. SUPABASE STORAGE BUCKET CREATION (umkm-products)
-INSERT INTO storage.buckets (id, name, public) 
-VALUES ('umkm-products', 'umkm-products', true)
-ON CONFLICT (id) DO NOTHING;
-
-DROP POLICY IF EXISTS "Public Read Storage" ON storage.objects;
-DROP POLICY IF EXISTS "Authenticated Upload Storage" ON storage.objects;
-DROP POLICY IF EXISTS "Authenticated Update Storage" ON storage.objects;
-DROP POLICY IF EXISTS "Authenticated Delete Storage" ON storage.objects;
-
-CREATE POLICY "Public Read Storage" ON storage.objects FOR SELECT USING (bucket_id = 'umkm-products');
-CREATE POLICY "Authenticated Upload Storage" ON storage.objects FOR INSERT WITH CHECK (bucket_id = 'umkm-products' AND auth.role() = 'authenticated');
-CREATE POLICY "Authenticated Update Storage" ON storage.objects FOR UPDATE USING (bucket_id = 'umkm-products' AND auth.role() = 'authenticated');
-CREATE POLICY "Authenticated Delete Storage" ON storage.objects FOR DELETE USING (bucket_id = 'umkm-products' AND auth.role() = 'authenticated');
+-- Authenticated Admin Write Access
+CREATE POLICY "Admins can write commodities" ON public.umkm_commodities FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Admins can write heritage sites" ON public.heritage_sites FOR ALL USING (auth.role() = 'authenticated');
+CREATE POLICY "Admins can write products" ON public.products FOR ALL USING (auth.role() = 'authenticated');
