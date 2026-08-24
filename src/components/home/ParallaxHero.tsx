@@ -4,15 +4,16 @@ import React, { useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
-import { MapPin, ShoppingBag, Leaf, ChevronDown, Sparkles } from 'lucide-react';
+import { MapPin, ShoppingBag, Leaf, ChevronDown, Sparkles, ScrollText } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 interface ParallaxHeroProps {
   totalUmkms: number;
   totalProducts: number;
+  totalHeritageSites?: number;
 }
 
-export default function ParallaxHero({ totalUmkms, totalProducts }: ParallaxHeroProps) {
+export default function ParallaxHero({ totalUmkms, totalProducts, totalHeritageSites = 5 }: ParallaxHeroProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   // High performance scroll driven parallax hooks
@@ -91,7 +92,7 @@ export default function ParallaxHero({ totalUmkms, totalProducts }: ParallaxHero
           transition={{ delay: 0.25, type: 'spring', stiffness: 250 }}
           className="text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.1]"
         >
-          Jelajahi Potensi UMKM & Komoditas Lokal{' '}
+          Jelajahi Wisata Sejarah & UMKM Lokal{' '}
           <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 bg-clip-text text-transparent drop-shadow-sm">
             Gumi Pengadangan Barat
           </span>
@@ -104,7 +105,7 @@ export default function ParallaxHero({ totalUmkms, totalProducts }: ParallaxHero
           transition={{ delay: 0.35, type: 'spring' }}
           className="text-slate-300 text-base sm:text-lg lg:text-xl max-w-2xl mx-auto leading-relaxed"
         >
-          Platform pemetaan geospasial presisi berbasis Leaflet OpenStreetMap dan E-Katalog digital produk unggulan warga desa.
+          Platform pemetaan geospasial presisi berbasis Leaflet OpenStreetMap, destinasi wisata sejarah religi berbasis teknologi informasi, dan E-Katalog digital UMKM desa.
         </motion.p>
       </motion.div>
 
@@ -120,17 +121,17 @@ export default function ParallaxHero({ totalUmkms, totalProducts }: ParallaxHero
           transition={{ delay: 0.45 }}
           className="flex flex-col sm:flex-row items-center justify-center gap-4"
         >
-          <Link href="#gis-map" className="w-full sm:w-auto">
-            <Button variant="primary" size="lg" className="w-full sm:w-auto">
-              <MapPin className="w-5 h-5" />
-              Buka Peta GIS Geospasial
+          <Link href="/wisata-sejarah" className="w-full sm:w-auto">
+            <Button variant="primary" size="lg" className="w-full sm:w-auto bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold border-amber-400/50">
+              <ScrollText className="w-5 h-5" />
+              Wisata Sejarah & Religi ({totalHeritageSites})
             </Button>
           </Link>
 
-          <Link href="/katalog" className="w-full sm:w-auto">
+          <Link href="#gis-map" className="w-full sm:w-auto">
             <Button variant="secondary" size="lg" className="w-full sm:w-auto">
-              <ShoppingBag className="w-5 h-5 text-amber-400" />
-              Lihat E-Katalog Produk ({totalProducts})
+              <MapPin className="w-5 h-5 text-emerald-400" />
+              Buka Peta GIS Geospasial
             </Button>
           </Link>
         </motion.div>
@@ -149,7 +150,7 @@ export default function ParallaxHero({ totalUmkms, totalProducts }: ParallaxHero
 
           <div className="glass-panel p-4 rounded-2xl border border-amber-500/30 hover:border-amber-400 transition-all hover:scale-[1.03] backdrop-blur-xl">
             <span className="text-2xl sm:text-3xl font-black text-amber-400 block">{totalProducts} Item</span>
-            <span className="text-xs text-slate-400 font-medium mt-0.5 block">Produk Siap Pesan</span>
+            <span className="text-xs text-slate-400 font-medium mt-0.5 block">Produk E-Katalog</span>
           </div>
 
           <div className="glass-panel p-4 rounded-2xl border border-teal-500/30 hover:border-teal-400 transition-all hover:scale-[1.03] backdrop-blur-xl">
@@ -157,10 +158,12 @@ export default function ParallaxHero({ totalUmkms, totalProducts }: ParallaxHero
             <span className="text-xs text-slate-400 font-medium mt-0.5 block">Wilayah Pemetaan</span>
           </div>
 
-          <div className="glass-panel p-4 rounded-2xl border border-purple-500/30 hover:border-purple-400 transition-all hover:scale-[1.03] backdrop-blur-xl">
-            <span className="text-2xl sm:text-3xl font-black text-purple-400 block">100% Direct</span>
-            <span className="text-xs text-slate-400 font-medium mt-0.5 block">Order via WhatsApp</span>
-          </div>
+          <Link href="/wisata-sejarah" className="block">
+            <div className="glass-panel p-4 rounded-2xl border border-amber-500/40 hover:border-amber-400 transition-all hover:scale-[1.03] backdrop-blur-xl cursor-pointer">
+              <span className="text-2xl sm:text-3xl font-black text-amber-400 block">{totalHeritageSites} Situs</span>
+              <span className="text-xs text-slate-400 font-medium mt-0.5 block">Wisata Sejarah & Religi</span>
+            </div>
+          </Link>
         </motion.div>
 
         {/* Scroll Indicator */}
