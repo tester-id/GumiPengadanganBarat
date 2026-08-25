@@ -31,7 +31,7 @@ export function Badge({ className, variant = 'emerald', category, children, ...p
   return (
     <span
       className={cn(
-        'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold border backdrop-blur-md transition-colors',
+        'inline-flex items-center rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors',
         activeStyle,
         className
       )}

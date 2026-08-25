@@ -1,330 +1,198 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
-import Image from 'next/image';
-import { Product, UmkmCommodity, Category } from '@/lib/types';
-import { createClient } from '@/lib/supabase/client';
-import { X, ShoppingBag, Save, Upload, Image as ImageIcon, Loader2, Trash2, CheckCircle2, AlertCircle } from 'lucide-react';
+import React, { useState } from 'react';
+import { ShoppingBag } from 'lucide-react';
+import type { Category, Product, PublicationStatus, UmkmCommodity } from '@/lib/types';
+import { ApiError, createEntity, issuesByField, updateEntity } from '@/lib/admin-client';
+import { FormShell, SelectInput, StatusPicker, TextArea, TextInput } from './FormShell';
+import ImageUploadField from './ImageUploadField';
 
 interface ProductModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (data: Partial<Product>) => void;
+  onSaved: () => void;
   initialData?: Product | null;
   umkmList: UmkmCommodity[];
 }
 
-export default function ProductModal({ isOpen, onClose, onSave, initialData, umkmList }: ProductModalProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
+const CATEGORY_OPTIONS: { value: Category; label: string }[] = [
+  { value: 'AGRICULTURE', label: 'Pertanian & Perkebunan' },
+  { value: 'CRAFTS', label: 'Kerajinan & Tenun' },
+  { value: 'CULINARY', label: 'Kuliner & Olahan' },
+  { value: 'LIVESTOCK', label: 'Peternakan' },
+  { value: 'SERVICES', label: 'Jasa & Bengkel' },
+];
 
-  const [formData, setFormData] = useState<Partial<Product>>({
-    productName: initialData?.productName || '',
-    umkmId: initialData?.umkmId || (umkmList[0]?.id || ''),
-    price: initialData?.price || 10000,
-    category: initialData?.category || 'AGRICULTURE',
-    imageUrl: initialData?.imageUrl || '',
-    description: initialData?.description || '',
-    isAvailable: initialData?.isAvailable ?? true,
-  });
+export default function ProductModal({
+  isOpen,
+  onClose,
+  onSaved,
+  initialData,
+  umkmList,
+}: ProductModalProps) {
+  const [umkmId, setUmkmId] = useState(initialData?.umkmId ?? umkmList[0]?.id ?? '');
+  const [productName, setProductName] = useState(initialData?.productName ?? '');
+  const [price, setPrice] = useState(String(initialData?.price ?? ''));
+  const [category, setCategory] = useState<Category>(initialData?.category ?? 'AGRICULTURE');
+  const [imageUrl, setImageUrl] = useState(initialData?.imageUrl ?? '');
+  const [description, setDescription] = useState(initialData?.description ?? '');
+  const [isAvailable, setIsAvailable] = useState(initialData?.isAvailable ?? true);
+  const [status, setStatus] = useState<PublicationStatus>(initialData?.status ?? 'DRAFT');
 
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
-  const [imagePreview, setImagePreview] = useState<string>(initialData?.imageUrl || '');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  if (!isOpen) return null;
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setFormError(null);
+    setFieldErrors({});
 
-  // Handle Supabase Storage Direct File Upload & Optimization
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    // 1. File Size Validation (Max 2MB for fast loading & storage optimization)
-    const MAX_SIZE = 2 * 1024 * 1024; // 2MB
-    if (file.size > MAX_SIZE) {
-      setUploadError('Ukuran gambar terlalu besar! Maksimal 2MB untuk mengoptimalkan kecepatan katalog.');
-      return;
-    }
-
-    // 2. Format Validation
-    if (!file.type.startsWith('image/')) {
-      setUploadError('Format file harus berupa gambar (JPG, PNG, WEBP, GIF).');
-      return;
-    }
-
-    setUploadError('');
-    setUploading(true);
-
-    // Instant local preview
-    const localPreviewUrl = URL.createObjectURL(file);
-    setImagePreview(localPreviewUrl);
+    const payload = {
+      umkmId,
+      productName,
+      price,
+      category,
+      imageUrl,
+      description,
+      isAvailable,
+      status,
+    };
 
     try {
-      const supabase = createClient();
-      const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-      const targetPath = `products/${formData.umkmId || 'general'}/${Date.now()}_${sanitizedFileName}`;
-
-      // Upload file directly to Supabase Storage bucket 'umkm-products'
-      const { data, error } = await supabase.storage
-        .from('umkm-products')
-        .upload(targetPath, file, {
-          cacheControl: '3600',
-          upsert: true,
-        });
-
-      if (error) {
-        console.warn('Supabase storage upload notice:', error.message);
-        // Fallback to object URL preview if RLS bucket policies are not yet published
-        setFormData((prev) => ({ ...prev, imageUrl: localPreviewUrl }));
+      if (initialData?.id) {
+        await updateEntity('products', initialData.id, payload);
       } else {
-        // Get public URL from Supabase Storage
-        const { data: publicUrlData } = supabase.storage
-          .from('umkm-products')
-          .getPublicUrl(targetPath);
-
-        const publicUrl = publicUrlData.publicUrl;
-        setFormData((prev) => ({ ...prev, imageUrl: publicUrl }));
-        setImagePreview(publicUrl);
+        await createEntity('products', payload);
       }
-    } catch (err: any) {
-      console.error('File upload error:', err);
-      setFormData((prev) => ({ ...prev, imageUrl: localPreviewUrl }));
+      onSaved();
+      onClose();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setFormError(error.message);
+        setFieldErrors(issuesByField(error.issues));
+      } else {
+        setFormError('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
+      }
     } finally {
-      setUploading(false);
+      setSubmitting(false);
     }
-  };
-
-  const handleRemoveImage = () => {
-    setImagePreview('');
-    setFormData((prev) => ({ ...prev, imageUrl: '' }));
-    setUploadError('');
-    if (fileInputRef.current) {
-      fileInputRef.current.value = '';
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const selectedUmkm = umkmList.find((u) => u.id === formData.umkmId);
-    onSave({
-      ...formData,
-      umkm: selectedUmkm || null,
-    });
-    onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
-      <div className="glass-panel w-full max-w-xl rounded-3xl p-6 space-y-6 border border-slate-800 my-8">
-        
-        {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-2 text-amber-400 font-bold text-lg">
-            <ShoppingBag className="w-5 h-5" />
-            <h3>{initialData ? 'Edit Produk E-Katalog' : 'Tambah Produk Baru'}</h3>
-          </div>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
+    <FormShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={initialData ? 'Edit Produk E-Katalog' : 'Tambah Produk E-Katalog'}
+      icon={<ShoppingBag className="h-5 w-5" aria-hidden="true" />}
+      onSubmit={handleSubmit}
+      submitting={submitting}
+      formError={formError}
+    >
+      {umkmList.length === 0 ? (
+        <p className="rounded-xl border border-amber-800 bg-amber-950/50 p-3 text-xs font-semibold text-amber-300">
+          Belum ada UMKM terdaftar. Tambahkan UMKM terlebih dahulu - sebuah produk tidak boleh lepas
+          dari pemiliknya.
+        </p>
+      ) : (
+        <SelectInput
+          label="UMKM Pemilik Produk"
+          name="umkmId"
+          required
+          value={umkmId}
+          onChange={(event) => setUmkmId(event.target.value)}
+          error={fieldErrors.umkmId}
+          hint="Nomor WhatsApp pada tombol pemesanan diambil dari UMKM ini."
+        >
+          {umkmList.map((umkm) => (
+            <option key={umkm.id} value={umkm.id}>
+              {umkm.name} - {umkm.ownerName}
+              {umkm.status !== 'PUBLISHED' ? ` (${umkm.status})` : ''}
+            </option>
+          ))}
+        </SelectInput>
+      )}
 
-        {/* Modal Body */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Nama Produk *</label>
-            <input
-              type="text"
-              required
-              value={formData.productName || ''}
-              onChange={(e) => setFormData({ ...formData, productName: e.target.value })}
-              placeholder="Contoh: Beras Organik Pandan Wangi 5kg"
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-            />
-          </div>
+      <TextInput
+        label="Nama Produk"
+        name="productName"
+        required
+        value={productName}
+        onChange={(event) => setProductName(event.target.value)}
+        placeholder="Contoh: Beras Organik Merah 5 kg"
+        error={fieldErrors.productName}
+      />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Pilih UMKM Pemilik *</label>
-              <select
-                required
-                value={formData.umkmId || ''}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  const umkm = umkmList.find((u) => u.id === id);
-                  setFormData({ ...formData, umkmId: id, category: umkm?.category || formData.category });
-                }}
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-              >
-                {umkmList.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name} ({u.ownerName})
-                  </option>
-                ))}
-              </select>
-            </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <TextInput
+          label="Harga (Rupiah)"
+          name="price"
+          required
+          mono
+          inputMode="numeric"
+          value={price}
+          onChange={(event) => setPrice(event.target.value)}
+          placeholder="65000"
+          hint="Tulis angka saja, tanpa titik atau 'Rp'."
+          error={fieldErrors.price}
+        />
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Harga Produk (IDR) *</label>
-              <input
-                type="number"
-                min="0"
-                step="500"
-                required
-                value={formData.price || 0}
-                onChange={(e) => setFormData({ ...formData, price: parseFloat(e.target.value) })}
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none font-extrabold text-amber-400"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Kategori Produk</label>
-              <select
-                value={formData.category || 'AGRICULTURE'}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value as Category })}
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-              >
-                <option value="AGRICULTURE">Pertanian</option>
-                <option value="CRAFTS">Tenun / Kerajinan</option>
-                <option value="CULINARY">Kuliner</option>
-                <option value="LIVESTOCK">Peternakan</option>
-                <option value="SERVICES">Jasa</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Status Ketersediaan</label>
-              <select
-                value={formData.isAvailable ? 'true' : 'false'}
-                onChange={(e) => setFormData({ ...formData, isAvailable: e.target.value === 'true' })}
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-              >
-                <option value="true">Ready / Siap Kirim</option>
-                <option value="false">Pre-Order / Habis</option>
-              </select>
-            </div>
-          </div>
-
-          {/* IMAGE UPLOAD & PREVIEW SECTION */}
-          <div className="space-y-2 pt-2 border-t border-slate-800">
-            <div className="flex justify-between items-center">
-              <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                <ImageIcon className="w-4 h-4 text-amber-400" />
-                Upload Gambar Produk (Supabase Storage: umkm-products)
-              </label>
-              <span className="text-[10px] text-slate-400">Maks. 2MB (JPG, PNG, WEBP)</span>
-            </div>
-
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
-            {/* Upload Area / Preview Box */}
-            {imagePreview ? (
-              <div className="relative w-full h-44 rounded-2xl overflow-hidden border border-slate-700 bg-slate-950 group">
-                <img
-                  src={imagePreview}
-                  alt="Preview Produk"
-                  className="w-full h-full object-cover"
-                />
-                
-                {/* Overlay actions */}
-                <div className="absolute inset-0 bg-slate-950/70 backdrop-blur-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="px-3.5 py-2 bg-amber-500 text-slate-950 font-bold text-xs rounded-xl flex items-center gap-1.5 shadow-lg hover:bg-amber-400"
-                  >
-                    <Upload className="w-4 h-4" /> Ganti Gambar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleRemoveImage}
-                    className="px-3.5 py-2 bg-rose-950/90 text-rose-300 border border-rose-800 font-bold text-xs rounded-xl flex items-center gap-1.5 hover:bg-rose-900"
-                  >
-                    <Trash2 className="w-4 h-4" /> Hapus
-                  </button>
-                </div>
-
-                {uploading && (
-                  <div className="absolute inset-0 bg-slate-950/80 backdrop-blur-md flex flex-col items-center justify-center text-amber-400 gap-2">
-                    <Loader2 className="w-6 h-6 animate-spin" />
-                    <span className="text-xs font-semibold">Mengunggah ke Supabase Storage...</span>
-                  </div>
-                )}
-
-                <div className="absolute bottom-2 left-2 px-2.5 py-1 bg-slate-900/90 rounded-lg border border-slate-700 text-[10px] text-emerald-400 font-semibold flex items-center gap-1">
-                  <CheckCircle2 className="w-3 h-3" /> Tersimpan di Bucket umkm-products
-                </div>
-              </div>
-            ) : (
-              <div
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full h-36 rounded-2xl border-2 border-dashed border-slate-800 hover:border-amber-500/60 bg-slate-950/60 hover:bg-slate-900/60 transition-all cursor-pointer flex flex-col items-center justify-center text-slate-400 gap-2 p-4 text-center group"
-              >
-                {uploading ? (
-                  <>
-                    <Loader2 className="w-7 h-7 text-amber-400 animate-spin" />
-                    <span className="text-xs font-semibold text-slate-300">Mengoptimalkan & Mengunggah Gambar...</span>
-                  </>
-                ) : (
-                  <>
-                    <div className="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center group-hover:scale-110 transition-transform">
-                      <Upload className="w-5 h-5 text-amber-400" />
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-slate-200">Klik di sini untuk Unggah Gambar Produk</p>
-                      <p className="text-[10px] text-slate-500 mt-0.5">Otomatis tersimpan terstruktur di bucket Supabase <code className="text-amber-400">umkm-products/products/[umkmId]/...</code></p>
-                    </div>
-                  </>
-                )}
-              </div>
-            )}
-
-            {uploadError && (
-              <p className="text-xs text-rose-400 flex items-center gap-1 pt-1 font-medium">
-                <AlertCircle className="w-3.5 h-3.5" /> {uploadError}
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Deskripsi Lengkap Produk</label>
-            <textarea
-              rows={3}
-              value={formData.description || ''}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Deskripsikan keunggulan produk lokal ini..."
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-            />
-          </div>
-
-          <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold hover:bg-slate-700"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={uploading}
-              className="px-5 py-2.5 bg-amber-500 text-slate-950 rounded-xl text-xs font-bold hover:bg-amber-400 flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              Simpan Produk
-            </button>
-          </div>
-
-        </form>
-
+        <SelectInput
+          label="Kategori Produk"
+          name="category"
+          required
+          value={category}
+          onChange={(event) => setCategory(event.target.value as Category)}
+          error={fieldErrors.category}
+        >
+          {CATEGORY_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectInput>
       </div>
-    </div>
+
+      <ImageUploadField
+        label="Foto Produk"
+        value={imageUrl}
+        onChange={setImageUrl}
+        folder={`products/${umkmId || 'umum'}`}
+        error={fieldErrors.imageUrl}
+      />
+
+      <TextArea
+        label="Deskripsi Produk"
+        name="description"
+        rows={3}
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        placeholder="Ditanam tanpa pestisida kimia, dipanen langsung oleh kelompok tani..."
+        error={fieldErrors.description}
+      />
+
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl border border-slate-800 bg-slate-950 px-4 py-3">
+        <input
+          type="checkbox"
+          checked={isAvailable}
+          onChange={(event) => setIsAvailable(event.target.checked)}
+          className="h-4 w-4 accent-emerald-500"
+        />
+        <span className="text-xs font-semibold text-slate-300">
+          Stok tersedia sekarang
+          <span className="mt-0.5 block font-normal text-slate-500">
+            Jika dimatikan, produk ditandai &ldquo;Pre-Order&rdquo; di katalog.
+          </span>
+        </span>
+      </label>
+
+      <StatusPicker
+        value={status}
+        onChange={setStatus}
+        error={fieldErrors.status}
+        publishRequirement="harga harus lebih dari Rp 0, dan UMKM pemiliknya juga harus berstatus Terbit."
+      />
+    </FormShell>
   );
 }

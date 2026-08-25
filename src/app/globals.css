@@ -1,29 +1,130 @@
 @import 'leaflet/dist/leaflet.css';
+/* MarkerCluster.css ships inside react-leaflet-cluster's own module graph, so it
+   is loaded with the map chunk rather than blocking this global stylesheet. */
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    /* Populated by next/font in src/app/layout.tsx. */
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   }
-  
+
   body {
     @apply bg-slate-950 text-slate-100 antialiased selection:bg-emerald-500 selection:text-white;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    font-family: var(--font-sans);
+    /*
+      Chrome on Android applies a text-inflation heuristic that silently
+      enlarges body copy inside narrow flex children, breaking the type scale.
+    */
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /*
+    Every tap target on a touch device gets an instant, non-grey response.
+    Without this Android draws its own translucent highlight ~100 ms late,
+    which reads as lag even when the app is fast.
+  */
+  a,
+  button,
+  [role='button'],
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
   }
 }
 
-/* Glassmorphism Utilities */
+/* ------------------------------------------------------------------ */
+/* Glassmorphism - desktop only by design                              */
+/* ------------------------------------------------------------------ */
+/*
+  `backdrop-filter: blur()` forces the compositor to re-sample everything behind
+  the element on every frame. With ~30 glass surfaces on the homepage that was
+  the dominant cost of scrolling on a mid-range Android phone: the blur has to
+  be recomputed as the backdrop moves, so it cannot be cached.
+
+  The design (AGENTS.md section 2) still gets its glass look on the pointer
+  devices where it is affordable. Phones get the same palette rendered with a
+  flat, slightly translucent fill - visually near-identical against the dark
+  slate background, and free.
+*/
 .glass-panel {
-  @apply bg-slate-900/80 backdrop-blur-md border border-slate-800/80 shadow-xl;
+  @apply border border-slate-800/80 shadow-xl;
+  background-color: rgb(15 23 42 / 0.92);
 }
 
 .glass-card {
-  @apply bg-slate-900/60 backdrop-blur-sm border border-slate-800/60 hover:border-emerald-500/40 transition-all duration-300;
+  @apply border border-slate-800/60 transition-colors duration-300;
+  background-color: rgb(15 23 42 / 0.85);
 }
 
-/* Custom Scrollbar */
+.glass-card:hover {
+  @apply border-emerald-500/40;
+}
+
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .glass-panel {
+    background-color: rgb(15 23 42 / 0.8);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+  }
+
+  .glass-card {
+    background-color: rgb(15 23 42 / 0.6);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Ambient background glows                                            */
+/* ------------------------------------------------------------------ */
+/*
+  A `blur(150px)` on a 900x500 div is a ~1400x1000 px offscreen surface the GPU
+  must allocate and re-blur whenever it moves. Pinned to the compositor and
+  shrunk on phones; below 640 px the decorative layer is dropped outright,
+  because on a 360 px viewport it is barely visible anyway.
+*/
+.ambient-glow {
+  will-change: transform;
+  transform: translateZ(0);
+}
+
+@media (max-width: 640px) {
+  .ambient-glow {
+    display: none;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion preferences                                                  */
+/* ------------------------------------------------------------------ */
+/*
+  Framer Motion respects this through `useReducedMotion()`, but plain CSS
+  animations (the pulsing halo, the bouncing leaf) need their own opt-out.
+*/
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Custom scrollbar                                                    */
+/* ------------------------------------------------------------------ */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -39,13 +140,40 @@
   background: #059669;
 }
 
-/* Leaflet Map Customization Fixes for Dark Theme */
+/* Horizontal filter rails: hide the bar but keep the momentum + snap. */
+.scroll-rail {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+}
+.scroll-rail::-webkit-scrollbar {
+  display: none;
+}
+.scroll-rail > * {
+  scroll-snap-align: start;
+}
+
+/* ------------------------------------------------------------------ */
+/* Leaflet - dark theme + touch behaviour                              */
+/* ------------------------------------------------------------------ */
 .leaflet-container {
   width: 100%;
   height: 100%;
   border-radius: 1rem;
   background-color: #0f172a !important;
   z-index: 10;
+  font-family: var(--font-sans);
+}
+
+/*
+  Without this the map swallows vertical swipes and the visitor cannot scroll
+  past it on a phone. `GisMap` enables one-finger dragging only after an
+  explicit tap, and this keeps the browser's own panning until then.
+*/
+.leaflet-container.map-gesture-locked {
+  touch-action: pan-y;
 }
 
 .leaflet-popup-content-wrapper {
@@ -57,6 +185,10 @@
   padding: 4px !important;
 }
 
+.leaflet-popup-content {
+  margin: 8px !important;
+}
+
 .leaflet-popup-tip {
   background: #0f172a !important;
   border: 1px solid #334155 !important;
@@ -64,8 +196,94 @@
 
 .leaflet-container a.leaflet-popup-close-button {
   color: #94a3b8 !important;
-  padding: 8px 10px 0 0 !important;
+  /* 44x44 hit area - the Leaflet default is a 14 px glyph, unhittable on touch. */
+  width: 44px !important;
+  height: 44px !important;
+  padding: 10px 12px 0 0 !important;
+  font-size: 20px !important;
 }
 .leaflet-container a.leaflet-popup-close-button:hover {
   color: #34d399 !important;
+}
+
+/* Leaflet's default attribution is white-on-white against a dark map. */
+.leaflet-control-attribution {
+  background: rgba(15, 23, 42, 0.85) !important;
+  color: #94a3b8 !important;
+  font-size: 10px !important;
+}
+.leaflet-control-attribution a {
+  color: #34d399 !important;
+}
+
+.leaflet-bar a,
+.leaflet-bar a:hover {
+  background-color: #0f172a !important;
+  color: #e2e8f0 !important;
+  border-color: #334155 !important;
+  /* Zoom buttons at Leaflet's default 26 px are below every touch guideline. */
+  width: 40px !important;
+  height: 40px !important;
+  line-height: 40px !important;
+}
+.leaflet-bar a:hover {
+  color: #34d399 !important;
+}
+
+/* Marker + cluster icons are plain divs; strip the default white box. */
+.custom-leaflet-marker,
+.custom-trail-marker,
+.village-cluster-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Marker clustering (ARCHITECTURE.md A)                               */
+/* ------------------------------------------------------------------ */
+.village-cluster-icon > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  color: #020617;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 8px 16px -4px rgba(0, 0, 0, 0.6);
+}
+
+.village-cluster-icon--sm > div {
+  background: #34d399;
+  font-size: 13px;
+}
+.village-cluster-icon--md > div {
+  background: #f59e0b;
+  font-size: 14px;
+}
+.village-cluster-icon--lg > div {
+  background: #fb7185;
+  font-size: 15px;
+}
+
+/* The plugin's default spiderfy/animation styles assume its own CSS classes. */
+.marker-cluster-spider-leg {
+  stroke: #f59e0b !important;
+  stroke-opacity: 0.6 !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Choropleth legend + dusun polygons                                  */
+/* ------------------------------------------------------------------ */
+.dusun-label {
+  background: transparent !important;
+  border: none !important;
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+  white-space: nowrap;
 }

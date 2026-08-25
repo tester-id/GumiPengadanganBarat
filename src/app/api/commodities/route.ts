@@ -1,46 +1,65 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { INITIAL_UMKMS } from '@/lib/dummy-data';
+import {
+  authedSupabase,
+  jsonError,
+  readJsonBody,
+  requireUser,
+  toErrorResponse,
+} from '@/lib/api';
+import { getPublishedCommodities } from '@/lib/data/queries';
+import { parseCommodityInput } from '@/lib/validation';
+
+/**
+ * `/api/commodities`
+ *
+ * GET  - published UMKM only, cacheable, anonymous.
+ * POST - authenticated + validated. Previously this handler took whatever JSON
+ *        arrived and wrote it straight to the table with Prisma: no session
+ *        check at all, so anyone who found the URL could add map pins with
+ *        arbitrary coordinates and phone numbers.
+ */
+
+/**
+ * The GET handler reads no cookies and no request data, so Next can cache it.
+ * `revalidate` is intentionally not `force-static`: that would also constrain
+ * the POST handler in the same module.
+ */
+export const revalidate = 300;
 
 export async function GET() {
-  try {
-    const commodities = await prisma.umkmCommodity.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: { products: true },
-    });
-
-    if (!commodities || commodities.length === 0) {
-      return NextResponse.json(INITIAL_UMKMS);
-    }
-
-    return NextResponse.json(commodities);
-  } catch (error) {
-    // Fallback to static seed data if DB is not yet connected locally
-    return NextResponse.json(INITIAL_UMKMS);
-  }
+  const commodities = await getPublishedCommodities();
+  return NextResponse.json(
+    { data: commodities, count: commodities.length },
+    { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } }
+  );
 }
 
 export async function POST(request: Request) {
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) return parsed.response;
+
   try {
-    const body = await request.json();
-    const slugVal = body.slug || body.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `umkm-${Date.now()}`;
+    const payload = parseCommodityInput(parsed.body);
 
-    const newCommodity = await prisma.umkmCommodity.create({
-      data: {
-        slug: slugVal,
-        name: body.name,
-        category: body.category || 'AGRICULTURE',
-        ownerName: body.ownerName,
-        phoneNumber: body.phoneNumber,
-        latitude: parseFloat(body.latitude),
-        longitude: parseFloat(body.longitude),
-        description: body.description || null,
-        address: body.address || null,
-      },
-    });
+    const { data, error } = await authedSupabase()
+      .from('umkm_commodities')
+      // Stamping the creator server-side is what makes the RLS ownership
+      // policies meaningful; a client-supplied `owner_id` would be trivially
+      // forgeable and is deliberately ignored by parseCommodityInput.
+      .insert([{ ...payload, owner_id: auth.user.id }])
+      .select(
+        'id,slug,name,category,status,owner_name,phone_number,latitude,longitude,description,address'
+      )
+      .single();
 
-    return NextResponse.json(newCommodity, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Gagal menyimpan data komoditas.' }, { status: 500 });
+    if (error) throw error;
+    if (!data) return jsonError('Gagal menyimpan data komoditas.', 500);
+
+    return NextResponse.json({ data }, { status: 201 });
+  } catch (error) {
+    return toErrorResponse(error, 'Gagal menyimpan data komoditas.');
   }
 }

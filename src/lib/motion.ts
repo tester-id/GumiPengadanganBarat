@@ -1,64 +1,48 @@
 'use client';
 
-import { useReducedMotion, Variants } from 'framer-motion';
+import { useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
 
 /**
- * Custom hook to detect mobile screen width (< 768px)
- * for conditional low-overhead animations.
+ * Subscribes to a media query. Always starts `false` so the server-rendered
+ * markup and the first client render agree; the real value lands in the
+ * layout effect immediately after hydration.
  */
-export function useIsMobile() {
-  const [isMobile, setIsMobile] = useState(false);
+function useMediaQuery(query: string): boolean {
+  const [matches, setMatches] = useState(false);
 
   useEffect(() => {
-    const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768);
-    };
-    checkMobile();
-    window.addEventListener('resize', checkMobile, { passive: true });
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
 
-  return isMobile;
+    const list = window.matchMedia(query);
+    setMatches(list.matches);
+
+    const onChange = (event: MediaQueryListEvent) => setMatches(event.matches);
+    list.addEventListener('change', onChange);
+    return () => list.removeEventListener('change', onChange);
+  }, [query]);
+
+  return matches;
+}
+
+/** Viewport narrower than the `md` breakpoint. */
+export function useIsMobile(): boolean {
+  // matchMedia beats a resize listener: no per-pixel callback storm while the
+  // Android URL bar collapses, which fires `resize` continuously mid-scroll.
+  return useMediaQuery('(max-width: 767px)');
 }
 
 /**
- * Mobile-Optimized Animation Variants
- * Uses GPU-accelerated transforms (opacity & translate) to prevent layout shifts.
+ * True when scroll-linked parallax should be skipped entirely.
+ *
+ * Two independent reasons, both real on this project:
+ *  - the visitor asked for reduced motion, and
+ *  - the device drives the page with a finger, where every scroll-linked
+ *    transform runs on the same main thread that is already handling touch,
+ *    so the parallax is exactly what makes the page feel like it is lagging.
  */
-export const fadeUpVariant: Variants = {
-  hidden: {
-    opacity: 0,
-    y: 20,
-    willChange: 'transform, opacity',
-  },
-  visible: {
-    opacity: 1,
-    y: 0,
-    transition: {
-      type: 'spring',
-      stiffness: 150,
-      damping: 20,
-    },
-  },
-};
-
-export const staggerContainerVariant: Variants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: {
-      staggerChildren: 0.08,
-      delayChildren: 0.05,
-    },
-  },
-};
-
-export const scaleRevealVariant: Variants = {
-  hidden: { opacity: 0, scale: 0.95 },
-  visible: {
-    opacity: 1,
-    scale: 1,
-    transition: { type: 'spring', stiffness: 200, damping: 25 },
-  },
-};
+export function usePrefersLightMotion(): boolean {
+  const reducedMotion = useReducedMotion();
+  const coarsePointer = useMediaQuery('(pointer: coarse)');
+  return Boolean(reducedMotion) || coarsePointer;
+}

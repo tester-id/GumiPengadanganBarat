@@ -1,236 +1,269 @@
 'use client';
 
 import React, { useState } from 'react';
-import { UmkmCommodity, Category } from '@/lib/types';
-import MapWrapper from '../map/MapWrapper';
-import { X, MapPin, Save, Globe } from 'lucide-react';
+import { Globe, MapPin } from 'lucide-react';
+import MapWrapper from '@/components/map/MapWrapper';
+import type { Category, PublicationStatus, UmkmCommodity } from '@/lib/types';
+import { VILLAGE_CENTER } from '@/lib/env';
+import { slugify } from '@/lib/validation';
+import { ApiError, createEntity, issuesByField, updateEntity } from '@/lib/admin-client';
+import { FormShell, SelectInput, StatusPicker, TextArea, TextInput } from './FormShell';
 
 interface CommodityModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (data: Partial<UmkmCommodity>) => void;
+  /** Called after a successful write so the dashboard can refetch. */
+  onSaved: () => void;
   initialData?: UmkmCommodity | null;
 }
 
-export default function CommodityModal({ isOpen, onClose, onSave, initialData }: CommodityModalProps) {
-  const [formData, setFormData] = useState<Partial<UmkmCommodity>>({
-    name: initialData?.name || '',
-    slug: initialData?.slug || '',
-    category: initialData?.category || 'AGRICULTURE',
-    ownerName: initialData?.ownerName || '',
-    phoneNumber: initialData?.phoneNumber || '6281234567890',
-    latitude: initialData?.latitude || -8.6277,
-    longitude: initialData?.longitude || 116.4258,
-    description: initialData?.description || '',
-    address: initialData?.address || '',
-  });
+const CATEGORY_OPTIONS: { value: Category; label: string }[] = [
+  { value: 'AGRICULTURE', label: 'Pertanian & Perkebunan' },
+  { value: 'CRAFTS', label: 'Kerajinan & Tenun' },
+  { value: 'CULINARY', label: 'Kuliner & Olahan' },
+  { value: 'LIVESTOCK', label: 'Peternakan' },
+  { value: 'SERVICES', label: 'Jasa & Bengkel' },
+];
+
+export default function CommodityModal({
+  isOpen,
+  onClose,
+  onSaved,
+  initialData,
+}: CommodityModalProps) {
+  const [name, setName] = useState(initialData?.name ?? '');
+  const [slug, setSlug] = useState(initialData?.slug ?? '');
+  // Tracks whether the admin has taken manual control of the slug. Without it,
+  // typing in the name field would overwrite a hand-edited slug - and for an
+  // existing row that silently changes a URL people may already have printed.
+  const [slugTouched, setSlugTouched] = useState(Boolean(initialData?.slug));
+  const [category, setCategory] = useState<Category>(initialData?.category ?? 'AGRICULTURE');
+  const [ownerName, setOwnerName] = useState(initialData?.ownerName ?? '');
+  const [phoneNumber, setPhoneNumber] = useState(initialData?.phoneNumber ?? '');
+  const [latitude, setLatitude] = useState(String(initialData?.latitude ?? VILLAGE_CENTER.lat));
+  const [longitude, setLongitude] = useState(String(initialData?.longitude ?? VILLAGE_CENTER.lng));
+  const [description, setDescription] = useState(initialData?.description ?? '');
+  const [address, setAddress] = useState(initialData?.address ?? '');
+  const [status, setStatus] = useState<PublicationStatus>(initialData?.status ?? 'DRAFT');
 
   const [showMapPicker, setShowMapPicker] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  if (!isOpen) return null;
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const generatedSlug = formData.slug || formData.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `umkm-${Date.now()}`;
-    onSave({
-      ...formData,
-      slug: generatedSlug,
-    });
-    onClose();
+  const handleNameChange = (value: string) => {
+    setName(value);
+    if (!slugTouched) setSlug(slugify(value));
   };
 
-  const handleSelectMapLocation = (lat: number, lng: number) => {
-    setFormData((prev) => ({ ...prev, latitude: lat, longitude: lng }));
+  const handlePickLocation = (lat: number, lng: number) => {
+    setLatitude(lat.toFixed(6));
+    setLongitude(lng.toFixed(6));
   };
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setFormError(null);
+    setFieldErrors({});
+
+    const payload = {
+      name,
+      slug,
+      category,
+      ownerName,
+      phoneNumber,
+      latitude,
+      longitude,
+      description,
+      address,
+      status,
+    };
+
+    try {
+      if (initialData?.id) {
+        await updateEntity('commodities', initialData.id, payload);
+      } else {
+        await createEntity('commodities', payload);
+      }
+      onSaved();
+      onClose();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setFormError(error.message);
+        setFieldErrors(issuesByField(error.issues));
+      } else {
+        setFormError('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const numericLat = Number(latitude);
+  const numericLng = Number(longitude);
+  const previewCenter: [number, number] = [
+    Number.isFinite(numericLat) ? numericLat : VILLAGE_CENTER.lat,
+    Number.isFinite(numericLng) ? numericLng : VILLAGE_CENTER.lng,
+  ];
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
-      <div className="glass-panel w-full max-w-3xl rounded-3xl p-6 space-y-6 border border-slate-800 my-8">
-        
-        {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-2 text-emerald-400 font-bold text-lg">
-            <MapPin className="w-5 h-5" />
-            <h3>{initialData ? 'Edit Data UMKM Komoditas' : 'Tambah Komoditas UMKM Baru'}</h3>
-          </div>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800">
-            <X className="w-5 h-5" />
+    <FormShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={initialData ? 'Edit Data UMKM Komoditas' : 'Tambah Komoditas UMKM Baru'}
+      icon={<MapPin className="h-5 w-5" aria-hidden="true" />}
+      onSubmit={handleSubmit}
+      submitting={submitting}
+      formError={formError}
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <TextInput
+          label="Nama UMKM / Usaha"
+          name="name"
+          required
+          value={name}
+          onChange={(event) => handleNameChange(event.target.value)}
+          placeholder="Contoh: Tani Makmur Pengadangan"
+          error={fieldErrors.name}
+        />
+        <TextInput
+          label="URL Slug (/umkm/[slug])"
+          name="slug"
+          required
+          mono
+          value={slug}
+          onChange={(event) => {
+            setSlugTouched(true);
+            setSlug(event.target.value);
+          }}
+          placeholder="tani-makmur-pengadangan"
+          hint="Huruf kecil, angka, dan tanda hubung."
+          error={fieldErrors.slug}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <SelectInput
+          label="Kategori Komoditas"
+          name="category"
+          required
+          value={category}
+          onChange={(event) => setCategory(event.target.value as Category)}
+          error={fieldErrors.category}
+        >
+          {CATEGORY_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </SelectInput>
+
+        <TextInput
+          label="Nama Pemilik / Pengelola"
+          name="ownerName"
+          required
+          value={ownerName}
+          onChange={(event) => setOwnerName(event.target.value)}
+          placeholder="Contoh: H. Amaq Sutrisno"
+          error={fieldErrors.ownerName}
+        />
+      </div>
+
+      <TextInput
+        label="Nomor WhatsApp"
+        name="phoneNumber"
+        required
+        mono
+        inputMode="tel"
+        value={phoneNumber}
+        onChange={(event) => setPhoneNumber(event.target.value)}
+        placeholder="081234567890"
+        hint="Boleh 08xx, +62 8xx, atau 628xx - akan dinormalkan otomatis."
+        error={fieldErrors.phoneNumber}
+      />
+
+      <div className="space-y-2 border-t border-slate-800/80 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+            <Globe className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+            Koordinat Geospasial (Latitude &amp; Longitude)
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowMapPicker((value) => !value)}
+            className="flex min-h-[36px] items-center gap-1 text-xs font-bold text-emerald-400 hover:underline"
+          >
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            {showMapPicker ? 'Sembunyikan Peta' : 'Pilih Titik di Peta'}
           </button>
         </div>
 
-        {/* Modal Body */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Nama UMKM / Usaha *</label>
-              <input
-                type="text"
-                required
-                value={formData.name || ''}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  const autoSlug = val.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                  setFormData({ ...formData, name: val, slug: autoSlug });
-                }}
-                placeholder="Contoh: Tani Makmur Pengadangan"
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none"
-              />
-            </div>
+        <div className="grid grid-cols-2 gap-4">
+          <TextInput
+            label="Latitude"
+            name="latitude"
+            required
+            mono
+            inputMode="decimal"
+            value={latitude}
+            onChange={(event) => setLatitude(event.target.value)}
+            error={fieldErrors.latitude}
+          />
+          <TextInput
+            label="Longitude"
+            name="longitude"
+            required
+            mono
+            inputMode="decimal"
+            value={longitude}
+            onChange={(event) => setLongitude(event.target.value)}
+            error={fieldErrors.longitude}
+          />
+        </div>
 
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">URL Slug UMKM (Route /umkm/[slug]) *</label>
-              <input
-                type="text"
-                required
-                value={formData.slug || ''}
-                onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                placeholder="tani-makmur-pengadangan"
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm font-mono text-emerald-400 focus:border-emerald-500 outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Kategori Komoditas *</label>
-              <select
-                value={formData.category || 'AGRICULTURE'}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value as Category })}
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none"
-              >
-                <option value="AGRICULTURE">🌾 Pertanian & Perkebunan</option>
-                <option value="CRAFTS">🧵 Kerajinan & Tenun</option>
-                <option value="CULINARY">☕ Kuliner & Olahan</option>
-                <option value="LIVESTOCK">🐐 Peternakan</option>
-                <option value="SERVICES">🔧 Jasa & Lainnya</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Nama Pemilik / Pengelola *</label>
-              <input
-                type="text"
-                required
-                value={formData.ownerName || ''}
-                onChange={(e) => setFormData({ ...formData, ownerName: e.target.value })}
-                placeholder="Contoh: H. Amaq Sutrisno"
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Nomor WhatsApp (Format: 628xxx) *</label>
-            <input
-              type="text"
-              required
-              value={formData.phoneNumber || ''}
-              onChange={(e) => setFormData({ ...formData, phoneNumber: e.target.value })}
-              placeholder="6281234567890"
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none font-mono"
+        {showMapPicker && (
+          <div className="overflow-hidden rounded-2xl border border-slate-800">
+            {/* eager: the picker lives in a modal that never scrolls into the
+                viewport in the IntersectionObserver sense. */}
+            <MapWrapper
+              eager
+              commodities={[]}
+              center={previewCenter}
+              zoom={15}
+              interactiveSelectMode
+              onSelectLocation={handlePickLocation}
+              selectedLocation={{ lat: previewCenter[0], lng: previewCenter[1] }}
             />
           </div>
-
-          {/* Map Coordinates & Picker */}
-          <div className="space-y-2 pt-2 border-t border-slate-800/80">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                <Globe className="w-4 h-4 text-emerald-400" />
-                Koordinat Geospasial GIS (Latitude & Longitude)
-              </label>
-              <button
-                type="button"
-                onClick={() => setShowMapPicker(!showMapPicker)}
-                className="text-xs font-bold text-emerald-400 hover:underline flex items-center gap-1"
-              >
-                <MapPin className="w-3.5 h-3.5" />
-                {showMapPicker ? 'Sembunyikan Peta Picker' : 'Pilih Titik di Peta Interaktif'}
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <span className="text-[10px] text-slate-500">Latitude</span>
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  value={formData.latitude || -8.6277}
-                  onChange={(e) => setFormData({ ...formData, latitude: parseFloat(e.target.value) })}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white font-mono"
-                />
-              </div>
-              <div>
-                <span className="text-[10px] text-slate-500">Longitude</span>
-                <input
-                  type="number"
-                  step="any"
-                  required
-                  value={formData.longitude || 116.4258}
-                  onChange={(e) => setFormData({ ...formData, longitude: parseFloat(e.target.value) })}
-                  className="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white font-mono"
-                />
-              </div>
-            </div>
-
-            {/* Embedded Map Picker */}
-            {showMapPicker && (
-              <div className="mt-2 rounded-2xl overflow-hidden border border-slate-800">
-                <MapWrapper
-                  commodities={[]}
-                  center={[formData.latitude || -8.6277, formData.longitude || 116.4258]}
-                  zoom={15}
-                  interactiveSelectMode={true}
-                  onSelectLocation={handleSelectMapLocation}
-                  selectedLocation={{ lat: formData.latitude || -8.6277, lng: formData.longitude || 116.4258 }}
-                />
-              </div>
-            )}
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Deskripsi Usaha</label>
-            <textarea
-              rows={3}
-              value={formData.description || ''}
-              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-              placeholder="Deskripsi singkat komoditas dan hasil usaha..."
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Alamat Dusun / Lokasi Usaha</label>
-            <input
-              type="text"
-              value={formData.address || ''}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              placeholder="Dusun Barat, Desa Pengadangan Barat"
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-emerald-500 outline-none"
-            />
-          </div>
-
-          <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold hover:bg-slate-700"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              className="px-5 py-2.5 bg-emerald-500 text-slate-950 rounded-xl text-xs font-bold hover:bg-emerald-400 flex items-center gap-1.5"
-            >
-              <Save className="w-4 h-4" />
-              Simpan Data
-            </button>
-          </div>
-
-        </form>
-
+        )}
       </div>
-    </div>
+
+      <TextArea
+        label="Deskripsi Usaha"
+        name="description"
+        rows={3}
+        value={description}
+        onChange={(event) => setDescription(event.target.value)}
+        placeholder="Deskripsi singkat komoditas dan hasil usaha..."
+        error={fieldErrors.description}
+      />
+
+      <TextInput
+        label="Alamat Dusun / Lokasi Usaha"
+        name="address"
+        value={address}
+        onChange={(event) => setAddress(event.target.value)}
+        placeholder="Dusun Barat, Desa Pengadangan Barat"
+        error={fieldErrors.address}
+      />
+
+      <StatusPicker
+        value={status}
+        onChange={setStatus}
+        error={fieldErrors.status}
+        publishRequirement="alamat dusun wajib terisi, koordinat harus berada di wilayah Lombok Timur, dan nomor WhatsApp harus valid."
+      />
+    </FormShell>
   );
 }

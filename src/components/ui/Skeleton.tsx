@@ -1,18 +1,18 @@
 import React from 'react';
-import { clsx, type ClassValue } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+// Single definition of `cn` lives in @/lib/utils; this module used to declare a
+// second, identical copy.
+import { cn } from '@/lib/utils';
 
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs));
-}
-
-interface SkeletonProps extends React.HTMLAttributes<HTMLDivElement> {}
+type SkeletonProps = React.HTMLAttributes<HTMLDivElement>;
 
 export function Skeleton({ className, ...props }: SkeletonProps) {
   return (
     <div
       className={cn(
-        'animate-pulse rounded-xl bg-slate-800/60 border border-slate-800/40 backdrop-blur-sm',
+        // No backdrop-blur: this element pulses, so the blur would be
+        // recomputed on every frame of the animation for a decorative effect
+        // nobody can see behind an opaque placeholder.
+        'animate-pulse rounded-xl border border-slate-800/40 bg-slate-800/60',
         className
       )}
       {...props}

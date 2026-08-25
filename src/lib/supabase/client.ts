@@ -1,8 +1,24 @@
-import { createBrowserClient } from '@supabase/ssr';
+'use client';
 
+import { createBrowserClient } from '@supabase/ssr';
+import { supabaseAnonKey, supabaseUrl } from '@/lib/env';
+
+let browserClient: ReturnType<typeof createBrowserClient> | null = null;
+
+/**
+ * Browser-side Supabase client (admin dashboard + auth only).
+ *
+ * Memoised: every call previously built a fresh client, which meant a fresh
+ * GoTrue instance and a duplicate `onAuthStateChange` subscription per render
+ * path. One instance per tab keeps the session listener single and cheap.
+ *
+ * There is deliberately no fallback to a fake "demo" project URL: a
+ * misconfigured deployment must fail visibly at the first call instead of
+ * silently pointing the whole village portal at a project that does not exist.
+ */
 export function createClient() {
-  return createBrowserClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://demo-project.supabase.co',
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo-anon-key'
-  );
+  if (!browserClient) {
+    browserClient = createBrowserClient(supabaseUrl(), supabaseAnonKey());
+  }
+  return browserClient;
 }

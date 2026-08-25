@@ -1,42 +1,54 @@
 import { NextResponse } from 'next/server';
-import { prisma } from '@/lib/prisma';
-import { INITIAL_PRODUCTS } from '@/lib/dummy-data';
+import {
+  authedSupabase,
+  jsonError,
+  readJsonBody,
+  requireUser,
+  toErrorResponse,
+} from '@/lib/api';
+import { getPublishedProducts } from '@/lib/data/queries';
+import { parseProductInput } from '@/lib/validation';
+
+/**
+ * `/api/products`
+ *
+ * GET  - published products whose parent UMKM is also published.
+ * POST - authenticated + validated. The insert is additionally gated by the
+ *        `products_insert_owner` RLS policy, so a seller cannot attach a
+ *        product to someone else's shop even with a valid session.
+ */
+
+export const revalidate = 300;
 
 export async function GET() {
-  try {
-    const products = await prisma.product.findMany({
-      orderBy: { createdAt: 'desc' },
-      include: { umkm: true },
-    });
-
-    if (!products || products.length === 0) {
-      return NextResponse.json(INITIAL_PRODUCTS);
-    }
-
-    return NextResponse.json(products);
-  } catch (error) {
-    // Fallback to static seed data if DB is not yet connected locally
-    return NextResponse.json(INITIAL_PRODUCTS);
-  }
+  const products = await getPublishedProducts();
+  return NextResponse.json(
+    { data: products, count: products.length },
+    { headers: { 'Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600' } }
+  );
 }
 
 export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const newProduct = await prisma.product.create({
-      data: {
-        umkmId: body.umkmId,
-        productName: body.productName,
-        price: parseFloat(body.price),
-        imageUrl: body.imageUrl || null,
-        description: body.description || null,
-        category: body.category || 'AGRICULTURE',
-        isAvailable: body.isAvailable ?? true,
-      },
-    });
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
 
-    return NextResponse.json(newProduct, { status: 201 });
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Gagal menyimpan data produk.' }, { status: 500 });
+  const parsed = await readJsonBody(request);
+  if (!parsed.ok) return parsed.response;
+
+  try {
+    const payload = parseProductInput(parsed.body);
+
+    const { data, error } = await authedSupabase()
+      .from('products')
+      .insert([payload])
+      .select('id,umkm_id,product_name,price,status,image_url,description,category,is_available')
+      .single();
+
+    if (error) throw error;
+    if (!data) return jsonError('Gagal menyimpan data produk.', 500);
+
+    return NextResponse.json({ data }, { status: 201 });
+  } catch (error) {
+    return toErrorResponse(error, 'Gagal menyimpan data produk.');
   }
 }

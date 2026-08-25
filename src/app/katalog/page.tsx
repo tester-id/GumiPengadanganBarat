@@ -1,81 +1,53 @@
-'use client';
-
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import type { Metadata } from 'next';
+import { ShoppingBag } from 'lucide-react';
 import ProductGrid from '@/components/katalog/ProductGrid';
-import { createClient } from '@/lib/supabase/client';
-import { INITIAL_PRODUCTS } from '@/lib/dummy-data';
-import { Product } from '@/lib/types';
-import { ShoppingBag, Leaf, Sparkles } from 'lucide-react';
+import { getPublishedProducts } from '@/lib/data/queries';
+import { REVALIDATE_SECONDS } from '@/lib/supabase/public';
 
-export default function KatalogPage() {
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+/**
+ * E-Katalog. Server-rendered for the same reason as the homepage: the previous
+ * version shipped an empty page plus the Supabase client, then queried from the
+ * phone. The filtering UI below is still interactive - only `ProductGrid` is a
+ * Client Component, and the cards it renders are server-shaped markup.
+ */
+export const revalidate = REVALIDATE_SECONDS;
 
-  useEffect(() => {
-    const fetchKatalogProducts = async () => {
-      try {
-        const supabase = createClient();
-        const { data: dbProducts, error } = await supabase
-          .from('products')
-          .select('*, umkm_commodities(*)')
-          .order('created_at', { ascending: false });
+export const metadata: Metadata = {
+  title: 'E-Katalog Produk & Komoditas Desa',
+  description:
+    'Beras organik, kopi robusta Rinjani Selatan, kain tenun Sasak asli, susu kambing etawa, dan ragam produk lokal pilihan warga Desa Pengadangan Barat.',
+};
 
-        if (!error && dbProducts && dbProducts.length > 0) {
-          const mappedProds: Product[] = dbProducts.map((item: any) => ({
-            id: item.id,
-            umkmId: item.umkm_id,
-            productName: item.product_name,
-            price: item.price,
-            imageUrl: item.image_url,
-            description: item.description,
-            category: item.category,
-            isAvailable: item.is_available,
-            umkm: item.umkm_commodities
-              ? {
-                  id: item.umkm_commodities.id,
-                  slug: item.umkm_commodities.slug || item.umkm_commodities.id,
-                  name: item.umkm_commodities.name,
-                  category: item.umkm_commodities.category,
-                  ownerName: item.umkm_commodities.owner_name,
-                  phoneNumber: item.umkm_commodities.phone_number,
-                  latitude: item.umkm_commodities.latitude,
-                  longitude: item.umkm_commodities.longitude,
-                }
-              : null,
-          }));
-          setProducts(mappedProds);
-        }
-      } catch (e) {
-        console.warn('Fallback to static initial products:', e);
-      }
-    };
-
-    fetchKatalogProducts();
-  }, []);
+export default async function KatalogPage() {
+  const products = await getPublishedProducts();
 
   return (
-    <div className="min-h-screen py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto space-y-8">
-      
-      {/* Header Banner */}
-      <div className="glass-panel p-8 sm:p-12 rounded-3xl relative overflow-hidden border border-slate-800 space-y-4">
-        <div className="absolute -top-12 -right-12 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl" />
-        
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-950/80 border border-amber-800 text-amber-400 text-xs font-bold">
-          <ShoppingBag className="w-4 h-4" />
+    <div className="mx-auto min-h-screen max-w-7xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
+      <header className="glass-panel relative space-y-4 overflow-hidden rounded-3xl border border-slate-800 p-8 sm:p-12">
+        <div
+          className="ambient-glow pointer-events-none absolute -right-12 -top-12 h-64 w-64 rounded-full bg-amber-500/10 blur-3xl"
+          aria-hidden="true"
+        />
+
+        <div className="inline-flex items-center gap-2 rounded-full border border-amber-800 bg-amber-950/80 px-3 py-1 text-xs font-bold text-amber-400">
+          <ShoppingBag className="h-4 w-4" aria-hidden="true" />
           <span>E-Katalog Resmi Pengadangan Barat</span>
         </div>
 
-        <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight">
-          Katalog Produksi Desa & Komoditas Usaha ({products.length} Produk)
+        <h1 className="text-3xl font-black tracking-tight text-white sm:text-5xl">
+          Katalog Produksi Desa &amp; Komoditas Usaha
+          {products.length > 0 && ` (${products.length} Produk)`}
         </h1>
 
-        <p className="text-slate-300 text-sm sm:text-base max-w-2xl leading-relaxed">
-          Temukan beras organik, kopi robusta Rinjani Selatan, kain tenun Sasak asli, susu kambing etawa, dan ragam produk lokal pilihan warga desa.
+        <p className="max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-base">
+          Temukan beras organik, kopi robusta Rinjani Selatan, kain tenun Sasak asli, susu kambing
+          etawa, dan ragam produk lokal pilihan warga desa. Pemesanan langsung ke pemilik usaha
+          melalui WhatsApp, tanpa perantara.
         </p>
-      </div>
+      </header>
 
-      {/* Full Product Grid */}
       <ProductGrid products={products} />
-
     </div>
   );
 }

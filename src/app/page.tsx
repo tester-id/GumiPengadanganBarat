@@ -1,323 +1,347 @@
-'use client';
-
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
+import {
+  ArrowRight,
+  Compass,
+  ExternalLink,
+  Globe,
+  Landmark,
+  ScrollText,
+  ShieldCheck,
+  ShoppingBag,
+  TrendingUp,
+} from 'lucide-react';
 import ParallaxHero from '@/components/home/ParallaxHero';
 import MapWrapper from '@/components/map/MapWrapper';
-import ProductGrid from '@/components/katalog/ProductGrid';
-import { createClient } from '@/lib/supabase/client';
-import { INITIAL_UMKMS, INITIAL_PRODUCTS } from '@/lib/dummy-data';
-import { INITIAL_HERITAGE_SITES } from '@/lib/heritage-data';
-import { UmkmCommodity, Product, HeritageSite } from '@/lib/types';
+import ProductCard from '@/components/katalog/ProductCard';
+import ProductionTrendSection from '@/components/stats/ProductionTrendSection';
+import EmptyState from '@/components/ui/EmptyState';
+import { REVALIDATE_SECONDS } from '@/lib/supabase/public';
+import { VILLAGE_CENTER, VILLAGE_DEFAULT_ZOOM } from '@/lib/env';
 import {
-  MapPin,
-  ShoppingBag,
-  ShieldCheck,
-  ArrowRight,
-  Globe,
-  Compass,
-  ScrollText,
-  TrendingUp,
-  Landmark,
-  Sparkles,
-  ExternalLink,
-} from 'lucide-react';
+  getDusunProduction,
+  getHeritageTrail,
+  getProductionRecords,
+  getPublishedCommodities,
+  getPublishedProducts,
+} from '@/lib/data/queries';
 
-export default function HomePage() {
-  const [umkms, setUmkms] = useState<UmkmCommodity[]>(INITIAL_UMKMS);
-  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
-  const [heritageSites, setHeritageSites] = useState<HeritageSite[]>(INITIAL_HERITAGE_SITES);
+/**
+ * Homepage - a Server Component.
+ *
+ * It used to be `'use client'` end to end: the browser downloaded an empty
+ * shell, hydrated React, then issued three Supabase queries from the phone
+ * before anything real appeared. On a village 3G connection that is four
+ * sequential round trips before first meaningful paint, and the data arrived
+ * over the *client* Supabase library, so its bundle was on the critical path too.
+ *
+ * Now the queries run on the server, in parallel, and the result is cached as
+ * static HTML for `REVALIDATE_SECONDS`. The phone receives finished markup;
+ * only the hero animation, the map and the charts ship JavaScript, and the
+ * latter two are viewport-gated.
+ */
+export const revalidate = REVALIDATE_SECONDS;
 
-  useEffect(() => {
-    const fetchHomepageData = async () => {
-      try {
-        const supabase = createClient();
+/** How many cards the homepage previews before linking to the full page. */
+const HOME_PRODUCT_LIMIT = 8;
+const HOME_HERITAGE_LIMIT = 5;
 
-        // 1. Fetch Heritage Sites
-        const { data: dbHeritage, error: heritageErr } = await supabase
-          .from('heritage_sites')
-          .select('*')
-          .order('order_in_trail', { ascending: true });
-
-        if (!heritageErr && dbHeritage && dbHeritage.length > 0) {
-          const mappedHeritage: HeritageSite[] = dbHeritage.map((item: any) => ({
-            id: item.id,
-            slug: item.slug,
-            name: item.name,
-            category: 'HERITAGE',
-            subcategory: item.subcategory,
-            orderInTrail: item.order_in_trail,
-            latitude: item.latitude,
-            longitude: item.longitude,
-            address: item.address,
-            shortDescription: item.short_desc,
-            fullNarrative: item.full_narrative,
-            historicalHighlights: [item.short_desc],
-            keyArtifactsOrRelics: [],
-            googleMapsUrl: item.google_maps_url,
-            galleryImages: item.image_url ? [item.image_url] : [],
-            videoUrl: item.video_url,
-            qrCodeValue: `https://gumipengadanganbarat.desa.id/wisata-sejarah/${item.slug}`,
-          }));
-          setHeritageSites(mappedHeritage);
-        }
-
-        // 2. Fetch UMKM Commodities
-        const { data: dbUmkms, error: umkmErr } = await supabase
-          .from('umkm_commodities')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (!umkmErr && dbUmkms && dbUmkms.length > 0) {
-          const mappedUmkms: UmkmCommodity[] = dbUmkms.map((item: any) => ({
-            id: item.id,
-            slug: item.slug || item.id,
-            name: item.name,
-            category: item.category,
-            ownerName: item.owner_name,
-            phoneNumber: item.phone_number,
-            latitude: item.latitude,
-            longitude: item.longitude,
-            description: item.description,
-            address: item.address,
-          }));
-          setUmkms(mappedUmkms);
-        }
-
-        // 3. Fetch Products
-        const { data: dbProducts, error: prodErr } = await supabase
-          .from('products')
-          .select('*, umkm_commodities(*)')
-          .order('created_at', { ascending: false });
-
-        if (!prodErr && dbProducts && dbProducts.length > 0) {
-          const mappedProds: Product[] = dbProducts.map((item: any) => ({
-            id: item.id,
-            umkmId: item.umkm_id,
-            productName: item.product_name,
-            price: item.price,
-            imageUrl: item.image_url,
-            description: item.description,
-            category: item.category,
-            isAvailable: item.is_available,
-            umkm: item.umkm_commodities
-              ? {
-                  id: item.umkm_commodities.id,
-                  slug: item.umkm_commodities.slug || item.umkm_commodities.id,
-                  name: item.umkm_commodities.name,
-                  category: item.umkm_commodities.category,
-                  ownerName: item.umkm_commodities.owner_name,
-                  phoneNumber: item.umkm_commodities.phone_number,
-                  latitude: item.umkm_commodities.latitude,
-                  longitude: item.umkm_commodities.longitude,
-                }
-              : null,
-          }));
-          setProducts(mappedProds);
-        }
-      } catch (e) {
-        console.warn('Fallback to static initial data:', e);
-      }
-    };
-
-    fetchHomepageData();
-  }, []);
-
-  const totalUmkms = umkms.length;
-  const totalProducts = products.length;
-  const totalHeritage = heritageSites.length;
+export default async function HomePage() {
+  // Promise.all, not sequential awaits: five independent queries against the
+  // same Postgres instance should cost one round trip's worth of latency.
+  const [commodities, products, heritageSites, productionRecords, dusunProduction] =
+    await Promise.all([
+      getPublishedCommodities(),
+      getPublishedProducts(HOME_PRODUCT_LIMIT),
+      getHeritageTrail(),
+      getProductionRecords(),
+      getDusunProduction(),
+    ]);
 
   return (
     <div className="space-y-16 pb-20">
-      
-      {/* HIGH-PERFORMANCE FRAMER MOTION PARALLAX HERO */}
-      <ParallaxHero totalUmkms={totalUmkms} totalProducts={totalProducts} totalHeritageSites={totalHeritage} />
+      <ParallaxHero
+        totalUmkms={commodities.length}
+        totalProducts={products.length}
+        totalHeritageSites={heritageSites.length}
+      />
 
-      {/* FEATURE 1: DESTINASI WISATA SEJARAH & RELIGI BERBASIS TI */}
-      <section id="wisata-sejarah-home" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-slate-800 pb-4">
-          <div>
-            <div className="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase tracking-wider mb-1">
-              <Landmark className="w-4 h-4" />
-              Destinasi Wisata Sejarah & Religi Berbasis TI
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-white">
-              Napak Tilas 5 Situs Bersejarah Pengadangan Barat
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Mengubah situs religi konvensional menjadi destinasi wisata sejarah berbasis teknologi informasi & peta ziarah presisi.
-            </p>
-          </div>
+      {/* ---------------- Wisata sejarah & religi ---------------- */}
+      <section
+        id="wisata-sejarah-home"
+        className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8"
+      >
+        <SectionHeader
+          eyebrow="Destinasi Wisata Sejarah & Religi Berbasis TI"
+          eyebrowIcon={<Landmark className="h-4 w-4" aria-hidden="true" />}
+          eyebrowTone="amber"
+          title={`Napak Tilas ${heritageSites.length} Situs Bersejarah Pengadangan Barat`}
+          description="Mengubah situs religi konvensional menjadi destinasi wisata sejarah berbasis teknologi informasi & peta ziarah presisi."
+          action={
+            heritageSites.length > 0 ? (
+              <Link
+                href="/wisata-sejarah"
+                className="group inline-flex items-center gap-1 py-1 text-xs font-bold text-amber-400 hover:text-amber-300"
+              >
+                Jelajahi Portal Wisata Sejarah
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                  aria-hidden="true"
+                />
+              </Link>
+            ) : null
+          }
+        />
 
-          <Link
-            href="/wisata-sejarah"
-            className="text-xs font-bold text-amber-400 hover:text-amber-300 flex items-center gap-1 group py-1"
-          >
-            Jelajahi Portal Wisata Sejarah ({totalHeritage} Titik Ziarah) <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
-        </div>
-
-        {/* Featured Heritage Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
-          {heritageSites.slice(0, 5).map((site) => (
-            <Link
-              key={site.id}
-              href={`/wisata-sejarah/${site.slug}`}
-              className="glass-card rounded-2xl overflow-hidden border border-amber-500/20 hover:border-amber-400/60 transition-all hover:scale-[1.02] flex flex-col justify-between group"
-            >
-              <div className="relative h-36 w-full bg-slate-900 overflow-hidden">
-                {site.galleryImages && site.galleryImages[0] ? (
-                  <Image
-                    src={site.galleryImages[0]}
-                    alt={site.name}
-                    fill
-                    className="object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                ) : (
-                  <div className="w-full h-full bg-slate-900 flex items-center justify-center text-slate-600">
-                    <Landmark className="w-10 h-10" />
-                  </div>
-                )}
-                <div className="absolute top-2 left-2 w-6 h-6 rounded-full bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center shadow-lg">
-                  {site.orderInTrail}
-                </div>
-              </div>
-
-              <div className="p-4 space-y-2 flex-1 flex flex-col justify-between">
-                <div>
-                  <span className="text-[10px] font-bold text-amber-400 uppercase tracking-wider block mb-1">
-                    Titik {site.orderInTrail} Ziarah
+        {heritageSites.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
+            {heritageSites.slice(0, HOME_HERITAGE_LIMIT).map((site) => (
+              <Link
+                key={site.id}
+                href={`/histories/${site.slug}`}
+                className="glass-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-amber-500/20 transition-colors hover:border-amber-400/60"
+              >
+                <div className="relative h-32 w-full overflow-hidden bg-slate-900 sm:h-36">
+                  {site.galleryImages?.[0] ? (
+                    <Image
+                      src={site.galleryImages[0]}
+                      alt={site.name}
+                      fill
+                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                      loading="lazy"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center text-slate-600">
+                      <Landmark className="h-10 w-10" aria-hidden="true" />
+                    </div>
+                  )}
+                  <span className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber-500 text-xs font-black text-slate-950 shadow-lg">
+                    {site.orderInTrail}
                   </span>
-                  <h3 className="text-sm font-bold text-white group-hover:text-amber-300 transition-colors line-clamp-2">
-                    {site.name}
-                  </h3>
-                  <p className="text-[11px] text-slate-400 line-clamp-2 leading-relaxed mt-1">
-                    {site.shortDescription}
-                  </p>
                 </div>
 
-                <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] font-semibold text-amber-400">
-                  <span>Lihat Dokumen TI</span>
-                  <ExternalLink className="w-3 h-3 group-hover:translate-x-0.5 transition-transform" />
+                <div className="flex flex-1 flex-col justify-between space-y-2 p-4">
+                  <div>
+                    <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                      Titik {site.orderInTrail} Ziarah
+                    </span>
+                    <h3 className="line-clamp-2 text-sm font-bold text-white transition-colors group-hover:text-amber-300">
+                      {site.name}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-400">
+                      {site.shortDescription}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px] font-semibold text-amber-400">
+                    <span>Baca Narasi</span>
+                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  </div>
                 </div>
-              </div>
-            </Link>
-          ))}
-        </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon={<Landmark className="h-7 w-7" aria-hidden="true" />}
+            title="Situs sejarah belum dipublikasikan"
+            description="Narasi dan titik ziarah akan tampil di sini setelah pengelola desa mempublikasikan datanya melalui portal admin."
+          />
+        )}
       </section>
 
-      {/* FEATURE 2: INTERACTIVE GIS MAP SECTION */}
-      <section id="gis-map" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-slate-800 pb-4">
-          <div>
-            <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs uppercase tracking-wider mb-1">
-              <Globe className="w-4 h-4" />
-              Peta GIS Geospasial Presisi
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-white">
-              Peta Interaktif Komoditas & UMKM Desa ({totalUmkms} Lokasi)
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Klik pin penanda berwarna untuk melihat detail komoditas, nama pemilik, foto bucket, dan kontak WhatsApp.
-            </p>
-          </div>
+      {/* ---------------- Peta GIS ---------------- */}
+      <section id="gis-map" className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+        <SectionHeader
+          eyebrow="Peta GIS Geospasial Presisi"
+          eyebrowIcon={<Globe className="h-4 w-4" aria-hidden="true" />}
+          eyebrowTone="emerald"
+          title={`Peta Interaktif Komoditas & UMKM Desa (${commodities.length} Lokasi)`}
+          description="Ketuk pin penanda berwarna untuk melihat detail komoditas, nama pemilik, dan kontak WhatsApp. Perkecil peta untuk melihat kluster sebaran lahan per wilayah."
+        />
 
-          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 bg-slate-900/90 px-3.5 py-2 rounded-xl border border-slate-800">
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500" /> Pertanian</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-amber-500" /> Kuliner</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-blue-500" /> Tenun</span>
-            <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-rose-500" /> Peternakan</span>
-          </div>
-        </div>
-
-        {/* GIS Map Component */}
-        <MapWrapper commodities={umkms} center={[-8.6277, 116.4258]} zoom={14} />
-
+        {commodities.length > 0 ? (
+          <MapWrapper
+            commodities={commodities}
+            dusunProduction={dusunProduction}
+            center={[VILLAGE_CENTER.lat, VILLAGE_CENTER.lng]}
+            zoom={VILLAGE_DEFAULT_ZOOM}
+          />
+        ) : (
+          <EmptyState
+            icon={<Globe className="h-7 w-7" aria-hidden="true" />}
+            title="Belum ada titik UMKM yang dipublikasikan"
+            description="Peta akan menampilkan pin lokasi setelah data UMKM dipublikasikan dari portal admin desa."
+          />
+        )}
       </section>
 
-      {/* FEATURE 3: HIGH-CONVERSION E-KATALOG SECTION */}
-      <section id="katalog" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-        
-        {/* Section Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 border-b border-slate-800 pb-4">
-          <div>
-            <div className="flex items-center gap-2 text-amber-400 font-bold text-xs uppercase tracking-wider mb-1">
-              <ShoppingBag className="w-4 h-4" />
-              High-Conversion E-Katalog
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-black text-white">
-              Produk Unggulan Hasil Panen & Kerajinan Desa
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-400 mt-1">
-              Beli langsung dari petani dan pengrajin lokal tanpa perantara biaya tambahan.
-            </p>
-          </div>
-
-          <Link
-            href="/katalog"
-            className="text-xs font-bold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 group py-1"
-          >
-            Lihat Semua {totalProducts} Produk <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-          </Link>
-        </div>
-
-        {/* Product Grid Component */}
-        <ProductGrid products={products} />
-
+      {/* ---------------- Tren produksi ---------------- */}
+      <section id="tren-produksi" className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+        <SectionHeader
+          eyebrow="Histori & Tren Produksi Komoditas"
+          eyebrowIcon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
+          eyebrowTone="teal"
+          title="Validitas Data Panen Tahunan Desa"
+          description="Volume panen tahunan per komoditas dan kelompok tani, sebagai dasar verifikasi bagi calon mitra dan investor sebelum melakukan kontrak kerja sama."
+        />
+        <ProductionTrendSection records={productionRecords} />
       </section>
 
-      {/* PROFESSIONAL VILLAGE VALUE PROPOSITION SECTION */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="glass-panel rounded-3xl p-8 sm:p-12 relative overflow-hidden border border-emerald-500/20">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-          
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center relative z-10">
+      {/* ---------------- E-Katalog ---------------- */}
+      <section id="katalog" className="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+        <SectionHeader
+          eyebrow="E-Katalog Produk Desa"
+          eyebrowIcon={<ShoppingBag className="h-4 w-4" aria-hidden="true" />}
+          eyebrowTone="amber"
+          title="Produk Unggulan Hasil Panen & Kerajinan Desa"
+          description="Beli langsung dari petani dan pengrajin lokal tanpa perantara biaya tambahan."
+          action={
+            products.length > 0 ? (
+              <Link
+                href="/katalog"
+                className="group inline-flex items-center gap-1 py-1 text-xs font-bold text-emerald-400 hover:text-emerald-300"
+              >
+                Lihat Semua Produk
+                <ArrowRight
+                  className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                  aria-hidden="true"
+                />
+              </Link>
+            ) : null
+          }
+        />
+
+        {products.length > 0 ? (
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {products.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        ) : (
+          <EmptyState
+            icon={<ShoppingBag className="h-7 w-7" aria-hidden="true" />}
+            title="Katalog masih kosong"
+            description="Produk UMKM akan tampil di sini setelah pengelola desa mempublikasikannya."
+          />
+        )}
+      </section>
+
+      {/* ---------------- Komitmen desa ---------------- */}
+      <section className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="glass-panel relative overflow-hidden rounded-3xl border border-emerald-500/20 p-8 sm:p-12">
+          <div
+            className="ambient-glow pointer-events-none absolute right-0 top-0 h-96 w-96 rounded-full bg-emerald-500/10 blur-3xl"
+            aria-hidden="true"
+          />
+
+          <div className="relative z-10 grid grid-cols-1 items-center gap-8 md:grid-cols-2">
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-lg bg-emerald-950 border border-emerald-800 text-emerald-400 text-xs font-bold">
-                <ShieldCheck className="w-4 h-4" /> Komitmen Berkelanjutan Desa
+              <div className="inline-flex items-center gap-2 rounded-lg border border-emerald-800 bg-emerald-950 px-3 py-1 text-xs font-bold text-emerald-400">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" /> Komitmen Berkelanjutan Desa
               </div>
-              <h3 className="text-2xl sm:text-3xl font-black text-white">
-                Mendorong Kemandirian Ekonomi, Wisata & Digitalisasi Desa
-              </h3>
-              <p className="text-slate-300 text-xs sm:text-sm leading-relaxed">
-                Pemerintah Desa Pengadangan Barat berkomitmen memfasilitasi pelestarian sejarah religi berbasis TI dan memfasilitasi pelaku UMKM lokal melalui pemetaan geospasial presisi.
+              <h2 className="text-2xl font-black text-white sm:text-3xl">
+                Mendorong Kemandirian Ekonomi, Wisata &amp; Digitalisasi Desa
+              </h2>
+              <p className="text-xs leading-relaxed text-slate-300 sm:text-sm">
+                Pemerintah Desa Pengadangan Barat berkomitmen memfasilitasi pelestarian sejarah
+                religi berbasis TI dan memfasilitasi pelaku UMKM lokal melalui pemetaan geospasial
+                presisi.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-4 text-xs">
-              <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-1">
-                <div className="flex items-center gap-1.5 text-emerald-400 font-bold text-sm">
-                  <Compass className="w-4 h-4" /> Pemetaan Presisi
-                </div>
-                <p className="text-slate-400">Titik koordinat akurat memudahkan pembeli & peziarah menemukan lokasi fisik.</p>
-              </div>
-              <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-1">
-                <div className="flex items-center gap-1.5 text-amber-400 font-bold text-sm">
-                  <ScrollText className="w-4 h-4" /> Wisata Sejarah TI
-                </div>
-                <p className="text-slate-400">Pengembangan wisata sejarah & religi interaktif berbasis teknologi informasi.</p>
-              </div>
-              <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-1">
-                <div className="flex items-center gap-1.5 text-teal-400 font-bold text-sm">
-                  <TrendingUp className="w-4 h-4" /> Pemberdayaan UMKM
-                </div>
-                <p className="text-slate-400">Meningkatkan omzet dan jangkauan pemasaran produk unggulan warga.</p>
-              </div>
-              <div className="bg-slate-950/80 p-4 rounded-2xl border border-slate-800 space-y-1">
-                <div className="flex items-center gap-1.5 text-purple-400 font-bold text-sm">
-                  <Globe className="w-4 h-4" /> Portal Terpadu
-                </div>
-                <p className="text-slate-400">Informasi publik komoditas & cagar budaya yang dapat diakses kapan saja.</p>
-              </div>
+              <ValueCard
+                icon={<Compass className="h-4 w-4" aria-hidden="true" />}
+                tone="text-emerald-400"
+                title="Pemetaan Presisi"
+                body="Titik koordinat akurat memudahkan pembeli & peziarah menemukan lokasi fisik."
+              />
+              <ValueCard
+                icon={<ScrollText className="h-4 w-4" aria-hidden="true" />}
+                tone="text-amber-400"
+                title="Wisata Sejarah TI"
+                body="Pengembangan wisata sejarah & religi interaktif berbasis teknologi informasi."
+              />
+              <ValueCard
+                icon={<TrendingUp className="h-4 w-4" aria-hidden="true" />}
+                tone="text-teal-400"
+                title="Pemberdayaan UMKM"
+                body="Meningkatkan omzet dan jangkauan pemasaran produk unggulan warga."
+              />
+              <ValueCard
+                icon={<Globe className="h-4 w-4" aria-hidden="true" />}
+                tone="text-purple-400"
+                title="Portal Terpadu"
+                body="Informasi publik komoditas & cagar budaya yang dapat diakses kapan saja."
+              />
             </div>
           </div>
-
         </div>
       </section>
+    </div>
+  );
+}
 
+/* ------------------------------------------------------------------ */
+
+const EYEBROW_TONES = {
+  emerald: 'text-emerald-400',
+  amber: 'text-amber-400',
+  teal: 'text-teal-400',
+} as const;
+
+function SectionHeader({
+  eyebrow,
+  eyebrowIcon,
+  eyebrowTone,
+  title,
+  description,
+  action,
+}: {
+  eyebrow: string;
+  eyebrowIcon: React.ReactNode;
+  eyebrowTone: keyof typeof EYEBROW_TONES;
+  title: string;
+  description: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start justify-between gap-4 border-b border-slate-800 pb-4 md:flex-row md:items-end">
+      <div>
+        <div
+          className={`mb-1 flex items-center gap-2 text-xs font-bold uppercase tracking-wider ${EYEBROW_TONES[eyebrowTone]}`}
+        >
+          {eyebrowIcon}
+          {eyebrow}
+        </div>
+        <h2 className="text-2xl font-black text-white sm:text-3xl">{title}</h2>
+        <p className="mt-1 text-xs text-slate-400 sm:text-sm">{description}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function ValueCard({
+  icon,
+  tone,
+  title,
+  body,
+}: {
+  icon: React.ReactNode;
+  tone: string;
+  title: string;
+  body: string;
+}) {
+  return (
+    <div className="space-y-1 rounded-2xl border border-slate-800 bg-slate-950/80 p-4">
+      <div className={`flex items-center gap-1.5 text-sm font-bold ${tone}`}>
+        {icon} {title}
+      </div>
+      <p className="text-slate-400">{body}</p>
     </div>
   );
 }

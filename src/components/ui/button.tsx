@@ -19,7 +19,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
       primary:
         'bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 shadow-lg shadow-emerald-950/60',
       secondary:
-        'bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-200 hover:text-white backdrop-blur-md',
+        'bg-slate-900 border border-slate-800 hover:border-slate-700 text-slate-200 hover:text-white',
       accent:
         'bg-gradient-to-r from-amber-500 to-amber-400 hover:from-amber-400 hover:to-amber-300 text-slate-950 shadow-lg shadow-amber-950/60',
       outline:

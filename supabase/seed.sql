@@ -132,7 +132,7 @@ VALUES
     '11111111-1111-1111-1111-111111111111',
     'Beras Organik Pandan Wangi 5kg',
     75000.00,
-    'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=800&q=80',
+    NULL,
     'Beras putih pulen hasil panen sawah alami Pengadangan Barat tanpa pestisida kimia.',
     'AGRICULTURE',
     TRUE
@@ -142,7 +142,7 @@ VALUES
     '22222222-2222-2222-2222-222222222222',
     'Kain Tenun Subahnale Original',
     450000.00,
-    'https://images.unsplash.com/photo-1606744888344-493238951221?auto=format&fit=crop&w=800&q=80',
+    NULL,
     'Kain songket tradisional Sasak dengan motif legendaris Subahnale full tenun benang benang pilihan.',
     'CRAFTS',
     TRUE
@@ -152,7 +152,7 @@ VALUES
     '33333333-3333-3333-3333-333333333333',
     'Kopi Robusta Pengadangan 250g',
     35000.00,
-    'https://images.unsplash.com/photo-1559056199-641a0ac8b55e?auto=format&fit=crop&w=800&q=80',
+    NULL,
     'Biji kopi pilihan yang dipetik merah dari kebun kopi desa, sangrai medium dark aroma kuat.',
     'CULINARY',
     TRUE
@@ -162,7 +162,7 @@ VALUES
     '44444444-4444-4444-4444-444444444444',
     'Susu Kambing Etawa Segar 1L',
     30000.00,
-    'https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=800&q=80',
+    NULL,
     'Susu kambing murni tanpa campuran air/pengawet. Bagus untuk kesehatan paru-paru dan imunitas.',
     'LIVESTOCK',
     TRUE
@@ -172,7 +172,7 @@ VALUES
     '11111111-1111-1111-1111-111111111111',
     'Jagung Manis Super (Per 1kg)',
     12000.00,
-    'https://images.unsplash.com/photo-1551754655-cd27e38d2076?auto=format&fit=crop&w=800&q=80',
+    NULL,
     'Jagung manis dipetik pagi hari, manis alami cocok untuk direbus atau olahan bakwan.',
     'AGRICULTURE',
     TRUE
@@ -182,7 +182,7 @@ VALUES
     '33333333-3333-3333-3333-333333333333',
     'Sambal Beberuk Terong Sasak (Jar 200g)',
     25000.00,
-    'https://images.unsplash.com/photo-1541544741938-0af808871cc0?auto=format&fit=crop&w=800&q=80',
+    NULL,
     'Sambal khas Sasak terasi mentah segar dipadu terong bulat dan kacang panjang.',
     'CULINARY',
     TRUE
@@ -217,8 +217,8 @@ Salah satu daya tarik magis geospasial di tempat ini adalah "Batu Gong" (Baru Go
 
 Dalam tradisi ritual lokal, Situs Kerembong menjadi titik awal perhentian pertama (tempat bernazar/makbul doa) bagi peziarah sebelum melanjutkan rute napak tilas ziarah spiritual ke Situs Makam Sangopati dan Makam Sandubaya. Selain itu, di area ini berdiri Masjid Kuno Kerembong yang menurut tutur lisan sesepuh desa berusia lebih tua ketimbang bangunan Masjid Kuno Bayan di Lombok Utara.',
     'https://maps.app.goo.gl/hBxCPNzLzPRMEgfJA',
-    'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80',
-    'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    NULL,
+    NULL
   ),
   (
     'b2222222-2222-2222-2222-222222222222',
@@ -236,8 +236,8 @@ Kawasan ini pada masa lampau merupakan tempat bersemedi dan bertafakur para usta
 
 Ziarah di Makam Sandubaya memiliki makna simbolis filosofis mendalam mengenai daur perjalanan manusia dari Kelahiran menuju Kematian (Kelahiran -> Kematian). Atmosfer keheningan dan keasrian pepohonan tua di kompleks makam ini menjadikannya pusat wisata religi bertafakur yang sangat dihormati warga desa.',
     'https://maps.app.goo.gl/LM2tm9xQqYw7js3RA',
-    'https://images.unsplash.com/photo-1509099836639-18ba1795216d?auto=format&fit=crop&w=1200&q=80',
-    'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    NULL,
+    NULL
   ),
   (
     'b3333333-3333-3333-3333-333333333333',
@@ -255,8 +255,8 @@ Secara etimologi sejarah lokal, kata "Songopati" berasal dari frasa Sasak/Jawa K
 
 Keberadaan Situs Makam Songopati ini sekaligus menguatkan temuan sejarah lisan sesepuh desa bahwa wilayah Pengadangan Barat memiliki umur sejarah pemukiman yang lebih tua (berdiri lebih dulu) ketimbang Desa Pengadangan Induk.',
     'https://maps.app.goo.gl/7y9BtEcBJMA95McMA',
-    'https://images.unsplash.com/photo-1544620347-c4fd4a3d5957?auto=format&fit=crop&w=1200&q=80',
-    'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    NULL,
+    NULL
   ),
   (
     'b4444444-4444-4444-4444-444444444444',
@@ -274,8 +274,8 @@ Masyarakat setempat mengaitkan situs ini dengan tuturan naskah kuno lakon sastra
 
 Bagi pengunjung dan peneliti budaya, Situs Bibi Cilinaya menawarkan daya tarik keasrian alam pedesaan sekaligus lorong waktu menuju kisah kesusastraan Sasak masa silam.',
     'https://maps.app.goo.gl/s5EstN1xayb2cs3u9',
-    'https://images.unsplash.com/photo-1511497584788-8767611136f6?auto=format&fit=crop&w=1200&q=80',
-    'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    NULL,
+    NULL
   ),
   (
     'b5555555-5555-5555-5555-555555555555',
@@ -293,8 +293,8 @@ Dalam rute perjalanan napak tilas sejarah religi, Wisata Air Mencerit menjadi ti
 
 Kini tempat ini dikembangkan menjadi destinasi wisata berbasis lingkungan dan sejarah, menawarkan kolam pemandian alami yang asri bagi wisatawan keluarga dan para peziarah.',
     'https://maps.app.goo.gl/vSxcE2NC1xUPxNak8',
-    'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1200&q=80',
-    'https://www.youtube.com/embed/dQw4w9WgXcQ'
+    NULL,
+    NULL
   )
 ON CONFLICT (id) DO UPDATE SET
   slug = EXCLUDED.slug,
@@ -309,3 +309,40 @@ ON CONFLICT (id) DO UPDATE SET
   google_maps_url = EXCLUDED.google_maps_url,
   image_url = EXCLUDED.image_url,
   video_url = EXCLUDED.video_url;
+
+-- ==============================================================================
+-- PUBLISH THE SEEDED ROWS
+-- ==============================================================================
+-- `status` defaults to DRAFT (migration 002), and a DRAFT row is invisible to
+-- anonymous visitors by RLS. The seed data is demonstration content the desa
+-- wants live, so it is published explicitly here rather than relying on the
+-- column default - which would leave a freshly seeded site looking empty.
+--
+-- Guarded on information_schema so this file still runs on a database where
+-- migration 002 has not been applied yet.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'public' AND table_name = 'umkm_commodities' AND column_name = 'status'
+    ) THEN
+        UPDATE public.umkm_commodities SET status = 'PUBLISHED'
+        WHERE id IN (
+            '11111111-1111-1111-1111-111111111111',
+            '22222222-2222-2222-2222-222222222222',
+            '33333333-3333-3333-3333-333333333333',
+            '44444444-4444-4444-4444-444444444444',
+            '55555555-5555-5555-5555-555555555555'
+        );
+
+        UPDATE public.products SET status = 'PUBLISHED' WHERE price > 0;
+        UPDATE public.heritage_sites SET status = 'PUBLISHED'
+        WHERE length(btrim(full_narrative)) >= 80 AND length(btrim(short_desc)) >= 20;
+    END IF;
+END $$;
+
+-- Phone numbers must satisfy the umkm_phone_is_e164_id CHECK from migration 002
+-- (628xxxxxxxxx). Normalises anything seeded or typed in local 08xx form.
+UPDATE public.umkm_commodities
+SET phone_number = '62' || substring(regexp_replace(phone_number, '\D', '', 'g') from 2)
+WHERE regexp_replace(phone_number, '\D', '', 'g') LIKE '08%';

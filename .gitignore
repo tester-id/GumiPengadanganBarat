@@ -25,3 +25,5 @@ yarn-error.log*
 .agents/
 RINCIAN.md
 ARCHITECTURE.md
+# TypeScript incremental build cache
+*.tsbuildinfo

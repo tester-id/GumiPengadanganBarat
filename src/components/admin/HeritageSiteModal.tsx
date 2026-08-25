@@ -1,387 +1,296 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
-import { HeritageSite } from '@/lib/types';
-import { createClient } from '@/lib/supabase/client';
-import { X, ScrollText, Save, Upload, MapPin, Loader2, Trash2, CheckCircle2, AlertCircle, Link as LinkIcon, Video, Globe } from 'lucide-react';
+import React, { useState } from 'react';
+import { Globe, MapPin, ScrollText } from 'lucide-react';
+import MapWrapper from '@/components/map/MapWrapper';
+import type { HeritageSite, PublicationStatus } from '@/lib/types';
+import { VILLAGE_CENTER } from '@/lib/env';
+import { slugify } from '@/lib/validation';
+import { ApiError, createEntity, issuesByField, updateEntity } from '@/lib/admin-client';
+import { FormShell, StatusPicker, TextArea, TextInput } from './FormShell';
+import ImageUploadField from './ImageUploadField';
 
 interface HeritageSiteModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSave: (data: Partial<HeritageSite>) => void;
+  onSaved: () => void;
   initialData?: HeritageSite | null;
 }
 
-export default function HeritageSiteModal({ isOpen, onClose, onSave, initialData }: HeritageSiteModalProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
+export default function HeritageSiteModal({
+  isOpen,
+  onClose,
+  onSaved,
+  initialData,
+}: HeritageSiteModalProps) {
+  const [name, setName] = useState(initialData?.name ?? '');
+  const [slug, setSlug] = useState(initialData?.slug ?? '');
+  const [slugTouched, setSlugTouched] = useState(Boolean(initialData?.slug));
+  const [subcategory, setSubcategory] = useState(initialData?.subcategory ?? '');
+  const [orderInTrail, setOrderInTrail] = useState(String(initialData?.orderInTrail ?? 1));
+  const [latitude, setLatitude] = useState(String(initialData?.latitude ?? VILLAGE_CENTER.lat));
+  const [longitude, setLongitude] = useState(String(initialData?.longitude ?? VILLAGE_CENTER.lng));
+  const [address, setAddress] = useState(initialData?.address ?? '');
+  const [shortDescription, setShortDescription] = useState(initialData?.shortDescription ?? '');
+  const [fullNarrative, setFullNarrative] = useState(initialData?.fullNarrative ?? '');
+  const [googleMapsUrl, setGoogleMapsUrl] = useState(initialData?.googleMapsUrl ?? '');
+  const [videoUrl, setVideoUrl] = useState(initialData?.videoUrl ?? '');
+  const [imageUrl, setImageUrl] = useState(initialData?.galleryImages?.[0] ?? '');
+  const [status, setStatus] = useState<PublicationStatus>(initialData?.status ?? 'DRAFT');
 
-  const [formData, setFormData] = useState<Partial<HeritageSite>>({
-    name: initialData?.name || '',
-    slug: initialData?.slug || '',
-    subcategory: initialData?.subcategory || 'Hutan Sakral & Batu Keramat',
-    orderInTrail: initialData?.orderInTrail || 1,
-    latitude: initialData?.latitude || -8.6277,
-    longitude: initialData?.longitude || 116.4258,
-    address: initialData?.address || '',
-    shortDescription: initialData?.shortDescription || '',
-    fullNarrative: initialData?.fullNarrative || '',
-    googleMapsUrl: initialData?.googleMapsUrl || 'https://maps.google.com',
-    videoUrl: initialData?.videoUrl || '',
-    galleryImages: initialData?.galleryImages || [],
-  });
+  const [showMapPicker, setShowMapPicker] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
-  const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState('');
-  const [newImageUrl, setNewImageUrl] = useState('');
+  const handleNameChange = (value: string) => {
+    setName(value);
+    if (!slugTouched) setSlug(slugify(value));
+  };
 
-  if (!isOpen) return null;
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    setFormError(null);
+    setFieldErrors({});
 
-  // Handle Supabase Storage Upload for Heritage Photos
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    const MAX_SIZE = 2 * 1024 * 1024; // 2MB
-    if (file.size > MAX_SIZE) {
-      setUploadError('Ukuran gambar terlalu besar! Maksimal 2MB untuk optimasi kecepatan katalog.');
-      return;
-    }
-
-    if (!file.type.startsWith('image/')) {
-      setUploadError('Format file harus berupa gambar (JPG, PNG, WEBP, GIF).');
-      return;
-    }
-
-    setUploadError('');
-    setUploading(true);
-
-    const localPreviewUrl = URL.createObjectURL(file);
+    const payload = {
+      name,
+      slug,
+      subcategory,
+      orderInTrail: Number(orderInTrail),
+      latitude,
+      longitude,
+      address,
+      shortDescription,
+      fullNarrative,
+      googleMapsUrl,
+      videoUrl,
+      imageUrl,
+      status,
+    };
 
     try {
-      const supabase = createClient();
-      const sanitizedFileName = file.name.replace(/[^a-zA-Z0-9.-]/g, '_');
-      const targetPath = `heritage/${Date.now()}_${sanitizedFileName}`;
-
-      const { data, error } = await supabase.storage
-        .from('umkm-products')
-        .upload(targetPath, file, {
-          cacheControl: '3600',
-          upsert: true,
-        });
-
-      if (error) {
-        console.warn('Storage upload fallback notice:', error.message);
-        setFormData((prev) => ({
-          ...prev,
-          galleryImages: [...(prev.galleryImages || []), localPreviewUrl],
-        }));
+      if (initialData?.id) {
+        await updateEntity('heritage', initialData.id, payload);
       } else {
-        const { data: publicUrlData } = supabase.storage
-          .from('umkm-products')
-          .getPublicUrl(targetPath);
-
-        const publicUrl = publicUrlData.publicUrl;
-        setFormData((prev) => ({
-          ...prev,
-          galleryImages: [...(prev.galleryImages || []), publicUrl],
-        }));
+        await createEntity('heritage', payload);
       }
-    } catch (err: any) {
-      console.error('File upload error:', err);
-      setFormData((prev) => ({
-        ...prev,
-        galleryImages: [...(prev.galleryImages || []), localPreviewUrl],
-      }));
+      onSaved();
+      onClose();
+    } catch (error) {
+      if (error instanceof ApiError) {
+        setFormError(error.message);
+        setFieldErrors(issuesByField(error.issues));
+      } else {
+        setFormError('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
+      }
     } finally {
-      setUploading(false);
+      setSubmitting(false);
     }
   };
 
-  const handleAddImageLink = () => {
-    if (!newImageUrl.trim()) return;
-    setFormData((prev) => ({
-      ...prev,
-      galleryImages: [...(prev.galleryImages || []), newImageUrl.trim()],
-    }));
-    setNewImageUrl('');
-  };
+  const numericLat = Number(latitude);
+  const numericLng = Number(longitude);
+  const previewCenter: [number, number] = [
+    Number.isFinite(numericLat) ? numericLat : VILLAGE_CENTER.lat,
+    Number.isFinite(numericLng) ? numericLng : VILLAGE_CENTER.lng,
+  ];
 
-  const handleRemoveImage = (indexToRemove: number) => {
-    setFormData((prev) => ({
-      ...prev,
-      galleryImages: (prev.galleryImages || []).filter((_, idx) => idx !== indexToRemove),
-    }));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const generatedSlug = formData.slug || formData.name?.toLowerCase().replace(/[^a-z0-9]+/g, '-') || `situs-${Date.now()}`;
-    const qrCodeValue = `https://gumipengadanganbarat.desa.id/wisata-sejarah/${generatedSlug}`;
-    
-    onSave({
-      ...formData,
-      slug: generatedSlug,
-      category: 'HERITAGE',
-      qrCodeValue,
-    });
-    onClose();
-  };
+  // Mirrors the minimum in parseHeritageInput, so the admin sees the shortfall
+  // while typing instead of only after the server rejects the save.
+  const narrativeLength = fullNarrative.trim().length;
 
   return (
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto">
-      <div className="glass-panel w-full max-w-2xl rounded-3xl p-6 space-y-6 border border-slate-800 my-8">
-        
-        {/* Modal Header */}
-        <div className="flex items-center justify-between border-b border-slate-800 pb-4">
-          <div className="flex items-center gap-2 text-amber-400 font-bold text-lg">
-            <ScrollText className="w-5 h-5" />
-            <h3>{initialData ? 'Edit Data Wisata Sejarah' : 'Tambah Situs Wisata Sejarah Baru'}</h3>
-          </div>
-          <button onClick={onClose} className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800">
-            <X className="w-5 h-5" />
+    <FormShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={initialData ? 'Edit Situs Wisata Sejarah' : 'Tambah Situs Wisata Sejarah'}
+      icon={<ScrollText className="h-5 w-5" aria-hidden="true" />}
+      onSubmit={handleSubmit}
+      submitting={submitting}
+      formError={formError}
+    >
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <TextInput
+          label="Nama Situs"
+          name="name"
+          required
+          value={name}
+          onChange={(event) => handleNameChange(event.target.value)}
+          placeholder="Contoh: Makam Keramat Batu Gong"
+          error={fieldErrors.name}
+        />
+        <TextInput
+          label="URL Slug (/histories/[slug])"
+          name="slug"
+          required
+          mono
+          value={slug}
+          onChange={(event) => {
+            setSlugTouched(true);
+            setSlug(event.target.value);
+          }}
+          placeholder="makam-keramat-batu-gong"
+          hint="Tercetak pada plakat QR Code - hindari mengubahnya setelah plakat dipasang."
+          error={fieldErrors.slug}
+        />
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <TextInput
+          label="Sub-kategori Situs"
+          name="subcategory"
+          required
+          value={subcategory}
+          onChange={(event) => setSubcategory(event.target.value)}
+          placeholder="Hutan Sakral & Batu Keramat"
+          error={fieldErrors.subcategory}
+        />
+        <TextInput
+          label="Urutan Titik Ziarah"
+          name="orderInTrail"
+          required
+          type="number"
+          min={1}
+          max={99}
+          value={orderInTrail}
+          onChange={(event) => setOrderInTrail(event.target.value)}
+          hint="Menentukan urutan garis rute pada peta napak tilas."
+          error={fieldErrors.orderInTrail}
+        />
+      </div>
+
+      <div className="space-y-2 border-t border-slate-800/80 pt-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-300">
+            <Globe className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+            Koordinat Situs
+          </span>
+          <button
+            type="button"
+            onClick={() => setShowMapPicker((value) => !value)}
+            className="flex min-h-[36px] items-center gap-1 text-xs font-bold text-emerald-400 hover:underline"
+          >
+            <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
+            {showMapPicker ? 'Sembunyikan Peta' : 'Pilih Titik di Peta'}
           </button>
         </div>
 
-        {/* Modal Body */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Nama Situs Sejarah & Religi *</label>
-            <input
-              type="text"
-              required
-              value={formData.name || ''}
-              onChange={(e) => {
-                const nameVal = e.target.value;
-                const autoSlug = nameVal.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-                setFormData({ ...formData, name: nameVal, slug: autoSlug });
+        <div className="grid grid-cols-2 gap-4">
+          <TextInput
+            label="Latitude"
+            name="latitude"
+            required
+            mono
+            inputMode="decimal"
+            value={latitude}
+            onChange={(event) => setLatitude(event.target.value)}
+            error={fieldErrors.latitude}
+          />
+          <TextInput
+            label="Longitude"
+            name="longitude"
+            required
+            mono
+            inputMode="decimal"
+            value={longitude}
+            onChange={(event) => setLongitude(event.target.value)}
+            error={fieldErrors.longitude}
+          />
+        </div>
+
+        {showMapPicker && (
+          <div className="overflow-hidden rounded-2xl border border-slate-800">
+            <MapWrapper
+              eager
+              commodities={[]}
+              center={previewCenter}
+              zoom={16}
+              interactiveSelectMode
+              onSelectLocation={(lat, lng) => {
+                setLatitude(lat.toFixed(6));
+                setLongitude(lng.toFixed(6));
               }}
-              placeholder="Contoh: Situs Kerembong & Batu Gong"
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
+              selectedLocation={{ lat: previewCenter[0], lng: previewCenter[1] }}
             />
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">URL Slug Situs *</label>
-              <input
-                type="text"
-                required
-                value={formData.slug || ''}
-                onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                placeholder="kerembong-batu-gong"
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm font-mono text-amber-400 focus:border-amber-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Urutan Rute Ziarah (1, 2, 3...) *</label>
-              <input
-                type="number"
-                min="1"
-                required
-                value={formData.orderInTrail || 1}
-                onChange={(e) => setFormData({ ...formData, orderInTrail: parseInt(e.target.value) || 1 })}
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none font-bold"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Subkategori Situs *</label>
-            <input
-              type="text"
-              required
-              value={formData.subcategory || ''}
-              onChange={(e) => setFormData({ ...formData, subcategory: e.target.value })}
-              placeholder="Contoh: Hutan Sakral, Batu Keramat & Masjid Kuno"
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Latitude Spasial *</label>
-              <input
-                type="number"
-                step="any"
-                required
-                value={formData.latitude || 0}
-                onChange={(e) => setFormData({ ...formData, latitude: parseFloat(e.target.value) })}
-                placeholder="-8.6235"
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Longitude Spasial *</label>
-              <input
-                type="number"
-                step="any"
-                required
-                value={formData.longitude || 0}
-                onChange={(e) => setFormData({ ...formData, longitude: parseFloat(e.target.value) })}
-                placeholder="116.4290"
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none font-mono"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Alamat / Dusun Lokasi Situs *</label>
-            <input
-              type="text"
-              required
-              value={formData.address || ''}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              placeholder="Kawasan Hutan Sakral Kerembong, Dusun Timur, Desa Pengadangan Barat"
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Ringkasan Singkat Situs (Excerpt) *</label>
-            <textarea
-              rows={2}
-              required
-              value={formData.shortDescription || ''}
-              onChange={(e) => setFormData({ ...formData, shortDescription: e.target.value })}
-              placeholder="Ringkasan singkat cerita sejarah situs..."
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold text-slate-300 mb-1">Narasi Sejarah Lengkap (Hasil Kurasi Sesepuh) *</label>
-            <textarea
-              rows={5}
-              required
-              value={formData.fullNarrative || ''}
-              onChange={(e) => setFormData({ ...formData, fullNarrative: e.target.value })}
-              placeholder="Tuliskan narasi lengkap penelusuran sejarah situs religi di sini..."
-              className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none leading-relaxed"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Link Google Maps *</label>
-              <input
-                type="url"
-                required
-                value={formData.googleMapsUrl || ''}
-                onChange={(e) => setFormData({ ...formData, googleMapsUrl: e.target.value })}
-                placeholder="https://maps.app.goo.gl/..."
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold text-slate-300 mb-1">Link Video Dokumenter Embed (YouTube)</label>
-              <input
-                type="url"
-                value={formData.videoUrl || ''}
-                onChange={(e) => setFormData({ ...formData, videoUrl: e.target.value })}
-                placeholder="https://www.youtube.com/embed/..."
-                className="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-white focus:border-amber-500 outline-none"
-              />
-            </div>
-          </div>
-
-          {/* IMAGE UPLOAD & GALLERY MANAGEMENT SECTION */}
-          <div className="space-y-3 pt-2 border-t border-slate-800">
-            <div className="flex justify-between items-center">
-              <label className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                <Upload className="w-4 h-4 text-amber-400" />
-                Foto Dokumentasi Situs (Supabase Storage: umkm-products)
-              </label>
-              <span className="text-[10px] text-slate-400">Maks 2MB per gambar</span>
-            </div>
-
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*"
-              onChange={handleFileChange}
-              className="hidden"
-            />
-
-            {/* List of Current Photos */}
-            {formData.galleryImages && formData.galleryImages.length > 0 && (
-              <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                {formData.galleryImages.map((img, idx) => (
-                  <div key={idx} className="relative h-24 rounded-xl overflow-hidden border border-slate-800 bg-slate-900 group">
-                    <img src={img} alt={`Gallery ${idx + 1}`} className="w-full h-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveImage(idx)}
-                      className="absolute top-1 right-1 p-1 bg-rose-950/90 text-rose-300 rounded-lg hover:bg-rose-900 opacity-0 group-hover:opacity-100 transition-opacity"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            {/* Upload Button */}
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
-                className="px-4 py-2 bg-slate-900 border border-slate-800 hover:border-amber-500/60 text-amber-400 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors disabled:opacity-50"
-              >
-                {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
-                {uploading ? 'Mengunggah...' : 'Unggah Foto Baru'}
-              </button>
-
-              <div className="flex-1 flex gap-1">
-                <input
-                  type="url"
-                  value={newImageUrl}
-                  onChange={(e) => setNewImageUrl(e.target.value)}
-                  placeholder="Atau tempelkan Link URL Gambar..."
-                  className="flex-1 px-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-white outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleAddImageLink}
-                  className="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold"
-                >
-                  Tambah URL
-                </button>
-              </div>
-            </div>
-
-            {uploadError && (
-              <p className="text-xs text-rose-400 flex items-center gap-1 font-medium">
-                <AlertCircle className="w-3.5 h-3.5" /> {uploadError}
-              </p>
-            )}
-          </div>
-
-          <div className="pt-4 border-t border-slate-800 flex justify-end gap-3">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2.5 bg-slate-800 text-slate-300 rounded-xl text-xs font-semibold hover:bg-slate-700"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={uploading}
-              className="px-5 py-2.5 bg-amber-500 text-slate-950 rounded-xl text-xs font-bold hover:bg-amber-400 flex items-center gap-1.5 disabled:opacity-50"
-            >
-              <Save className="w-4 h-4" />
-              Simpan Data Situs Sejarah
-            </button>
-          </div>
-
-        </form>
-
+        )}
       </div>
-    </div>
+
+      <TextInput
+        label="Alamat / Dusun Situs"
+        name="address"
+        required
+        value={address}
+        onChange={(event) => setAddress(event.target.value)}
+        placeholder="Dusun Pengadangan Barat, Kecamatan Pringgasela"
+        error={fieldErrors.address}
+      />
+
+      <TextInput
+        label="Tautan Google Maps"
+        name="googleMapsUrl"
+        required
+        mono
+        value={googleMapsUrl}
+        onChange={(event) => setGoogleMapsUrl(event.target.value)}
+        placeholder="https://maps.app.goo.gl/..."
+        hint="Dipakai tombol navigasi peziarah. Wajib tautan Google Maps."
+        error={fieldErrors.googleMapsUrl}
+      />
+
+      <TextArea
+        label="Deskripsi Singkat"
+        name="shortDescription"
+        required
+        rows={3}
+        value={shortDescription}
+        onChange={(event) => setShortDescription(event.target.value)}
+        placeholder="Ringkasan satu paragraf yang tampil pada kartu dan popup peta."
+        hint="Minimal 20 karakter."
+        error={fieldErrors.shortDescription}
+      />
+
+      <TextArea
+        label="Narasi Sejarah Lengkap"
+        name="fullNarrative"
+        required
+        rows={8}
+        value={fullNarrative}
+        onChange={(event) => setFullNarrative(event.target.value)}
+        placeholder={
+          'Narasi lengkap hasil kurasi pemangku adat desa.\n\nPisahkan antar-paragraf dengan satu baris kosong.'
+        }
+        hint={`Minimal 80 karakter untuk dapat diterbitkan. Saat ini: ${narrativeLength} karakter.`}
+        error={fieldErrors.fullNarrative}
+      />
+
+      <ImageUploadField
+        label="Foto Utama Situs"
+        value={imageUrl}
+        onChange={setImageUrl}
+        folder={`heritage/${slug || 'umum'}`}
+        error={fieldErrors.imageUrl}
+      />
+
+      <TextInput
+        label="Tautan Video Dokumenter (YouTube)"
+        name="videoUrl"
+        mono
+        value={videoUrl ?? ''}
+        onChange={(event) => setVideoUrl(event.target.value)}
+        placeholder="https://www.youtube.com/embed/VIDEO_ID"
+        hint="Gunakan format embed. Video di-stream YouTube, tanpa beban bandwidth desa."
+        error={fieldErrors.videoUrl}
+      />
+
+      <StatusPicker
+        value={status}
+        onChange={setStatus}
+        error={fieldErrors.status}
+        publishRequirement="deskripsi singkat minimal 20 karakter dan narasi lengkap minimal 80 karakter."
+      />
+    </FormShell>
   );
 }

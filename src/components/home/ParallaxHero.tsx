@@ -3,179 +3,207 @@
 import React, { useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { motion, useScroll, useTransform, useSpring } from 'framer-motion';
-import { MapPin, ShoppingBag, Leaf, ChevronDown, Sparkles, ScrollText } from 'lucide-react';
+import { motion, useScroll, useSpring, useTransform } from 'framer-motion';
+import { ChevronDown, Leaf, MapPin, ScrollText, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { usePrefersLightMotion } from '@/lib/motion';
 
 interface ParallaxHeroProps {
   totalUmkms: number;
   totalProducts: number;
-  totalHeritageSites?: number;
+  totalHeritageSites: number;
 }
 
-export default function ParallaxHero({ totalUmkms, totalProducts, totalHeritageSites = 5 }: ParallaxHeroProps) {
+/**
+ * ARCHITECTURE.md section D - the immersive parallax entry point.
+ *
+ * The parallax itself is desktop-only. Scroll-linked `useTransform` values run
+ * a callback on every scroll frame and write three separate transforms; on a
+ * phone that work lands on the same main thread that is servicing the touch
+ * gesture, which is precisely what reads as scroll lag. `usePrefersLightMotion`
+ * also covers `prefers-reduced-motion`, so the effect is opt-out on desktop too.
+ *
+ * Mounting the scroll machinery inside a child means the hooks are never even
+ * created on a touch device - a conditional `style` prop would still leave the
+ * listener attached.
+ */
+export default function ParallaxHero({
+  totalUmkms,
+  totalProducts,
+  totalHeritageSites,
+}: ParallaxHeroProps) {
   const containerRef = useRef<HTMLDivElement>(null);
-
-  // High performance scroll driven parallax hooks
-  const { scrollYProgress } = useScroll({
-    target: containerRef,
-    offset: ['start start', 'end start'],
-  });
-
-  // Spring physics smoothing for 60 FPS performance
-  const smoothProgress = useSpring(scrollYProgress, {
-    stiffness: 100,
-    damping: 30,
-    restDelta: 0.001,
-  });
-
-  // Parallax depth transformations
-  const yBg = useTransform(smoothProgress, [0, 1], ['0%', '40%']);
-  const yMid = useTransform(smoothProgress, [0, 1], ['0%', '25%']);
-  const yFore = useTransform(smoothProgress, [0, 1], ['0%', '10%']);
-  const opacityHero = useTransform(smoothProgress, [0, 0.8], [1, 0]);
-  const scaleLogo = useTransform(smoothProgress, [0, 1], [1, 0.85]);
+  const lightMotion = usePrefersLightMotion();
 
   return (
     <div
       ref={containerRef}
-      className="relative min-h-[92vh] flex flex-col justify-center items-center overflow-hidden pt-8 pb-16"
+      className="relative flex min-h-[88vh] flex-col items-center justify-center overflow-hidden pb-16 pt-8"
     >
-      {/* LAYER 0 (BACKGROUND PARALLAX) - Deep ambient glows & mesh */}
-      <motion.div style={{ y: yBg }} className="absolute inset-0 pointer-events-none z-0">
-        <div className="absolute top-[-10%] left-1/2 -translate-x-1/2 w-[900px] h-[500px] bg-gradient-to-b from-emerald-500/20 via-teal-500/10 to-transparent rounded-full blur-[150px]" />
-        <div className="absolute top-[30%] right-[-5%] w-[450px] h-[450px] bg-amber-500/10 rounded-full blur-[120px]" />
-        <div className="absolute top-[40%] left-[-5%] w-[450px] h-[450px] bg-emerald-600/10 rounded-full blur-[120px]" />
-        <div className="absolute inset-0 bg-[radial-gradient(#059669_1px,transparent_1px)] [background-size:32px_32px] opacity-15" />
-      </motion.div>
+      {lightMotion ? (
+        <StaticBackdrop />
+      ) : (
+        <ParallaxBackdrop containerRef={containerRef} />
+      )}
 
-      {/* LAYER 1 (MIDGROUND PARALLAX) - Logo & Floating Badge */}
-      <motion.div
-        style={{ y: yMid, opacity: opacityHero, scale: scaleLogo }}
-        className="relative z-10 text-center max-w-5xl mx-auto px-4 sm:px-6 space-y-6"
-      >
+      <div className="relative z-10 mx-auto max-w-5xl space-y-6 px-4 text-center sm:px-6">
         <div className="flex flex-col items-center gap-4">
-          <motion.div
-            initial={{ scale: 0.8, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-            className="relative group cursor-pointer"
-          >
-            <div className="absolute -inset-1.5 rounded-3xl bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-500 opacity-80 blur-md transition duration-500 group-hover:opacity-100 animate-pulse" />
-            <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border-2 border-emerald-400/90 shadow-2xl bg-slate-950 flex items-center justify-center">
+          {/* Static for the same reason as the heading below: this logo is the
+              LCP candidate on a phone, and a Framer entrance would render it
+              into the HTML at opacity 0. */}
+          <div className="group relative">
+            <div
+              className={`absolute -inset-1.5 rounded-3xl bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-500 opacity-80 blur-md transition duration-500 group-hover:opacity-100 ${
+                lightMotion ? '' : 'animate-pulse'
+              }`}
+              aria-hidden="true"
+            />
+            <div className="relative flex h-24 w-24 items-center justify-center overflow-hidden rounded-2xl border-2 border-emerald-400/90 bg-slate-950 shadow-2xl sm:h-28 sm:w-28">
               <Image
                 src="/logo.jpeg"
-                alt="Logo Resmi Gumi Pengadangan Barat"
+                alt="Logo Resmi Desa Pengadangan Barat"
                 fill
                 priority
-                className="object-cover group-hover:scale-110 transition-transform duration-500"
+                // Without `sizes`, next/image assumes 100vw for a `fill` image
+                // and serves a ~1200 px asset for a 96 px box.
+                sizes="112px"
+                className="object-cover transition-transform duration-500 group-hover:scale-110"
               />
             </div>
-          </motion.div>
+          </div>
 
-          <motion.div
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            transition={{ delay: 0.15, type: 'spring', stiffness: 300 }}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-emerald-950/90 border border-emerald-700/80 text-emerald-300 text-xs font-semibold shadow-xl backdrop-blur-md"
-          >
-            <Leaf className="w-4 h-4 text-emerald-400 animate-bounce" />
-            <span>Official GIS Portal & Ekonomi Desa Pengadangan Barat</span>
-            <Sparkles className="w-3.5 h-3.5 text-amber-400 ml-0.5" />
-          </motion.div>
+          <div className="inline-flex items-center gap-2 rounded-full border border-emerald-700/80 bg-emerald-950/90 px-4 py-2 text-xs font-semibold text-emerald-300 shadow-xl">
+            <Leaf className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+            <span>Portal GIS &amp; Ekonomi Desa Pengadangan Barat</span>
+            <Sparkles className="ml-0.5 h-3.5 w-3.5 text-amber-400" aria-hidden="true" />
+          </div>
         </div>
 
-        {/* Hero Title */}
-        <motion.h1
-          initial={{ y: 25, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.25, type: 'spring', stiffness: 250 }}
-          className="text-4xl sm:text-6xl lg:text-7xl font-black text-white tracking-tight leading-[1.1]"
-        >
-          Jelajahi Wisata Sejarah & UMKM Lokal{' '}
-          <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 bg-clip-text text-transparent drop-shadow-sm">
+        {/*
+          Deliberately NOT a motion element. Framer renders `initial` into the
+          server HTML, so an `opacity: 0` entrance means this heading - the LCP
+          element of the whole site - ships invisible and only appears once
+          hydration completes. On a slow village connection that is a blank hero
+          for seconds, and if the bundle fails it never appears at all.
+        */}
+        <h1 className="text-4xl font-black leading-[1.1] tracking-tight text-white sm:text-6xl lg:text-7xl">
+          Jelajahi Wisata Sejarah &amp; UMKM Lokal{' '}
+          <span className="bg-gradient-to-r from-emerald-400 via-teal-300 to-amber-400 bg-clip-text text-transparent">
             Gumi Pengadangan Barat
           </span>
-        </motion.h1>
+        </h1>
 
-        {/* Hero Subtitle */}
-        <motion.p
-          initial={{ y: 25, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.35, type: 'spring' }}
-          className="text-slate-300 text-base sm:text-lg lg:text-xl max-w-2xl mx-auto leading-relaxed"
-        >
-          Platform pemetaan geospasial presisi berbasis Leaflet OpenStreetMap, destinasi wisata sejarah religi berbasis teknologi informasi, dan E-Katalog digital UMKM desa.
-        </motion.p>
-      </motion.div>
+        <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg lg:text-xl">
+          Platform pemetaan geospasial presisi berbasis Leaflet OpenStreetMap, destinasi wisata
+          sejarah religi berbasis teknologi informasi, dan E-Katalog digital UMKM desa.
+        </p>
+      </div>
 
-      {/* LAYER 2 (FOREGROUND PARALLAX) - CTA & Live Stats */}
-      <motion.div
-        style={{ y: yFore }}
-        className="relative z-20 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-8 space-y-10 text-center"
-      >
-        {/* Buttons - Touch targets >= 48px */}
-        <motion.div
-          initial={{ y: 30, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.45 }}
-          className="flex flex-col sm:flex-row items-center justify-center gap-4"
-        >
+      <div className="relative z-20 mx-auto w-full max-w-5xl space-y-10 px-4 pt-8 text-center sm:px-6">
+        <div className="flex flex-col items-center justify-center gap-4 sm:flex-row">
           <Link href="/wisata-sejarah" className="w-full sm:w-auto">
-            <Button variant="primary" size="lg" className="w-full sm:w-auto bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 font-bold border-amber-400/50">
-              <ScrollText className="w-5 h-5" />
-              Wisata Sejarah & Religi ({totalHeritageSites})
+            <Button
+              variant="accent"
+              size="lg"
+              className="w-full border-amber-400/50 sm:w-auto"
+            >
+              <ScrollText className="h-5 w-5" aria-hidden="true" />
+              Wisata Sejarah &amp; Religi ({totalHeritageSites})
             </Button>
           </Link>
 
           <Link href="#gis-map" className="w-full sm:w-auto">
             <Button variant="secondary" size="lg" className="w-full sm:w-auto">
-              <MapPin className="w-5 h-5 text-emerald-400" />
+              <MapPin className="h-5 w-5 text-emerald-400" aria-hidden="true" />
               Buka Peta GIS Geospasial
             </Button>
           </Link>
-        </motion.div>
+        </div>
 
-        {/* Dynamic Live Stat Cards */}
-        <motion.div
-          initial={{ y: 40, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.55 }}
-          className="grid grid-cols-2 md:grid-cols-4 gap-4"
-        >
-          <div className="glass-panel p-4 rounded-2xl border border-emerald-500/30 hover:border-emerald-400 transition-all hover:scale-[1.03] backdrop-blur-xl">
-            <span className="text-2xl sm:text-3xl font-black text-emerald-400 block">{totalUmkms} Usaha</span>
-            <span className="text-xs text-slate-400 font-medium mt-0.5 block">UMKM Terdaftar</span>
-          </div>
-
-          <div className="glass-panel p-4 rounded-2xl border border-amber-500/30 hover:border-amber-400 transition-all hover:scale-[1.03] backdrop-blur-xl">
-            <span className="text-2xl sm:text-3xl font-black text-amber-400 block">{totalProducts} Item</span>
-            <span className="text-xs text-slate-400 font-medium mt-0.5 block">Produk E-Katalog</span>
-          </div>
-
-          <div className="glass-panel p-4 rounded-2xl border border-teal-500/30 hover:border-teal-400 transition-all hover:scale-[1.03] backdrop-blur-xl">
-            <span className="text-2xl sm:text-3xl font-black text-teal-400 block">5 Dusun</span>
-            <span className="text-xs text-slate-400 font-medium mt-0.5 block">Wilayah Pemetaan</span>
-          </div>
-
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+          <StatCard value={`${totalUmkms}`} unit="Usaha" label="UMKM Terdaftar" tone="emerald" />
+          <StatCard value={`${totalProducts}`} unit="Item" label="Produk E-Katalog" tone="amber" />
+          <StatCard value="5" unit="Dusun" label="Wilayah Pemetaan" tone="teal" />
           <Link href="/wisata-sejarah" className="block">
-            <div className="glass-panel p-4 rounded-2xl border border-amber-500/40 hover:border-amber-400 transition-all hover:scale-[1.03] backdrop-blur-xl cursor-pointer">
-              <span className="text-2xl sm:text-3xl font-black text-amber-400 block">{totalHeritageSites} Situs</span>
-              <span className="text-xs text-slate-400 font-medium mt-0.5 block">Wisata Sejarah & Religi</span>
-            </div>
+            <StatCard
+              value={`${totalHeritageSites}`}
+              unit="Situs"
+              label="Wisata Sejarah & Religi"
+              tone="amber"
+            />
           </Link>
-        </motion.div>
+        </div>
 
-        {/* Scroll Indicator */}
-        <motion.div
-          animate={{ y: [0, 8, 0] }}
+        <motion.a
+          href="#wisata-sejarah-home"
+          animate={lightMotion ? undefined : { y: [0, 8, 0] }}
           transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
-          className="pt-4 inline-flex flex-col items-center gap-1 text-slate-500 text-xs cursor-pointer hover:text-emerald-400"
+          className="inline-flex flex-col items-center gap-1 pt-4 text-xs text-slate-500 hover:text-emerald-400"
         >
           <span>Scroll ke bawah</span>
-          <ChevronDown className="w-4 h-4 text-emerald-400" />
-        </motion.div>
-      </motion.div>
+          <ChevronDown className="h-4 w-4 text-emerald-400" aria-hidden="true" />
+        </motion.a>
+      </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+const TONE_CLASSES = {
+  emerald: { border: 'border-emerald-500/30', text: 'text-emerald-400' },
+  amber: { border: 'border-amber-500/30', text: 'text-amber-400' },
+  teal: { border: 'border-teal-500/30', text: 'text-teal-400' },
+} as const;
+
+function StatCard({
+  value,
+  unit,
+  label,
+  tone,
+}: {
+  value: string;
+  unit: string;
+  label: string;
+  tone: keyof typeof TONE_CLASSES;
+}) {
+  const classes = TONE_CLASSES[tone];
+  return (
+    <div className={`glass-panel h-full rounded-2xl border p-4 ${classes.border}`}>
+      <span className={`block text-2xl font-black sm:text-3xl ${classes.text}`}>
+        {value} {unit}
+      </span>
+      <span className="mt-0.5 block text-xs font-medium text-slate-400">{label}</span>
+    </div>
+  );
+}
+
+/** Flat decorative layer for touch devices and reduced-motion users. */
+function StaticBackdrop() {
+  return (
+    <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
+      <div className="ambient-glow absolute left-1/2 top-[-10%] h-[500px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-b from-emerald-500/20 via-teal-500/10 to-transparent blur-[110px]" />
+      <div className="absolute inset-0 bg-[radial-gradient(#059669_1px,transparent_1px)] opacity-[0.12] [background-size:32px_32px]" />
+    </div>
+  );
+}
+
+/** Scroll-linked depth layer. Mounted on fine-pointer devices only. */
+function ParallaxBackdrop({ containerRef }: { containerRef: React.RefObject<HTMLDivElement> }) {
+  const { scrollYProgress } = useScroll({
+    target: containerRef,
+    offset: ['start start', 'end start'],
+  });
+
+  const smooth = useSpring(scrollYProgress, { stiffness: 100, damping: 30, restDelta: 0.001 });
+  const y = useTransform(smooth, [0, 1], ['0%', '35%']);
+
+  return (
+    <motion.div style={{ y }} className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
+      <div className="ambient-glow absolute left-1/2 top-[-10%] h-[500px] w-[900px] -translate-x-1/2 rounded-full bg-gradient-to-b from-emerald-500/20 via-teal-500/10 to-transparent blur-[120px]" />
+      <div className="ambient-glow absolute right-[-5%] top-[30%] h-[450px] w-[450px] rounded-full bg-amber-500/10 blur-[110px]" />
+      <div className="ambient-glow absolute left-[-5%] top-[40%] h-[450px] w-[450px] rounded-full bg-emerald-600/10 blur-[110px]" />
+      <div className="absolute inset-0 bg-[radial-gradient(#059669_1px,transparent_1px)] opacity-[0.15] [background-size:32px_32px]" />
+    </motion.div>
   );
 }

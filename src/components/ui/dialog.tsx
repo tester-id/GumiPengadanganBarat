@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useCallback, useEffect, useId, useRef } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
 import { X } from 'lucide-react';
 
 interface DialogProps {
@@ -11,35 +11,114 @@ interface DialogProps {
   children: React.ReactNode;
 }
 
+/** Elements that can hold focus, for the tab loop below. */
+const FOCUSABLE =
+  'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Modal dialog.
+ *
+ * The previous version was a styled div: no Escape handling, no focus
+ * management, no scroll lock, and no ARIA roles. On a phone the missing scroll
+ * lock was the visible bug - the page behind kept scrolling under the overlay,
+ * so dismissing the lightbox dumped the visitor somewhere else on the page.
+ */
 export function Dialog({ isOpen, onClose, title, children }: DialogProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const previouslyFocused = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        onClose();
+        return;
+      }
+
+      if (event.key !== 'Tab' || !panelRef.current) return;
+
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE)
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      // Wrap focus so Tab cannot escape into the page behind the overlay.
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    },
+    [onClose]
+  );
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    previouslyFocused.current = document.activeElement as HTMLElement | null;
+
+    const { overflow } = document.body.style;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', handleKeyDown);
+
+    // Move focus into the dialog on the next frame, once it has been painted.
+    const frame = requestAnimationFrame(() => {
+      panelRef.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+    });
+
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = overflow;
+      previouslyFocused.current?.focus();
+    };
+  }, [isOpen, handleKeyDown]);
+
   return (
     <AnimatePresence>
       {isOpen && (
         <div className="fixed inset-0 z-[2000] flex items-center justify-center p-4">
-          {/* Backdrop */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="fixed inset-0 bg-slate-950/85 backdrop-blur-md"
+            className="fixed inset-0 bg-slate-950/90"
+            aria-hidden="true"
           />
 
-          {/* Dialog Body */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={title ? titleId : undefined}
+            initial={{ opacity: 0, scale: 0.95, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+            exit={{ opacity: 0, scale: 0.95, y: 16 }}
             transition={{ type: 'spring', stiffness: 350, damping: 30 }}
-            className="relative z-10 w-full max-w-3xl glass-panel p-6 rounded-3xl border border-slate-800 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto"
+            className="glass-panel relative z-10 max-h-[90vh] w-full max-w-3xl space-y-4 overflow-y-auto rounded-3xl border border-slate-800 p-5 shadow-2xl sm:p-6"
           >
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              {title ? <h3 className="text-lg font-bold text-white">{title}</h3> : <div />}
+            <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-3">
+              {title ? (
+                <h2 id={titleId} className="text-base font-bold text-white sm:text-lg">
+                  {title}
+                </h2>
+              ) : (
+                <div />
+              )}
               <button
+                type="button"
                 onClick={onClose}
-                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-slate-800 transition-colors"
+                aria-label="Tutup dialog"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-slate-400 transition-colors hover:bg-slate-800 hover:text-white"
               >
-                <X className="w-5 h-5" />
+                <X className="h-5 w-5" aria-hidden="true" />
               </button>
             </div>
             <div>{children}</div>
