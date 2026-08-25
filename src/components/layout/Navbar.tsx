@@ -86,10 +86,10 @@ export default function Navbar() {
             </div>
             <div className="min-w-0">
               <span className="block truncate text-lg font-extrabold leading-tight tracking-tight text-white transition-colors group-hover:text-emerald-400 sm:text-xl">
-                Gumi Pengadangan
+                Gumi Pengadangan Barat
               </span>
               <span className="text-[10px] font-bold uppercase tracking-widest text-emerald-400 sm:text-[11px]">
-                Barat GIS &amp; Katalog
+                GIS &amp; Katalog
               </span>
             </div>
           </Link>
