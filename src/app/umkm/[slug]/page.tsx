@@ -12,6 +12,7 @@ import {
   ImageIcon,
   Instagram,
   MapPin,
+  Navigation,
   Phone,
   ShoppingBag,
   Sparkles,
@@ -105,6 +106,10 @@ export default async function UmkmDetailPage({ params }: PageProps) {
     `Halo ${umkm.ownerName} (${umkm.name}), saya melihat profil usaha Anda di Portal GIS Pengadangan Barat. Saya bermaksud menanyakan produk/komoditas Anda.`
   )}`;
 
+  const googleMapsTarget =
+    umkm.googleMapsUrl ||
+    `https://www.google.com/maps/dir/?api=1&destination=${umkm.latitude},${umkm.longitude}`;
+
   return (
     <div className="min-h-screen space-y-12 pb-24">
       <ParallaxBanner
@@ -156,6 +161,13 @@ export default async function UmkmDetailPage({ params }: PageProps) {
                 <Phone className="h-4 w-4" aria-hidden="true" /> Hubungi WhatsApp Penjual
               </Button>
             </a>
+            {googleMapsTarget && (
+              <a href={googleMapsTarget} target="_blank" rel="noreferrer">
+                <Button variant="accent" size="md">
+                  <Navigation className="h-4 w-4" aria-hidden="true" /> Navigasi Google Maps
+                </Button>
+              </a>
+            )}
             {products.length > 0 && (
               <a href="#katalog-produk">
                 <Button variant="secondary" size="md">
@@ -234,9 +246,21 @@ export default async function UmkmDetailPage({ params }: PageProps) {
               </div>
               <h2 className="text-2xl font-black text-white">Lokasi Titik Fisik UMKM</h2>
             </div>
-            <span className="font-mono text-xs text-slate-400">
-              {umkm.latitude.toFixed(5)}, {umkm.longitude.toFixed(5)}
-            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="font-mono text-xs text-slate-400">
+                {umkm.latitude.toFixed(5)}, {umkm.longitude.toFixed(5)}
+              </span>
+              {googleMapsTarget && (
+                <a
+                  href={googleMapsTarget}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-400 hover:bg-emerald-500/20"
+                >
+                  <Navigation className="h-3 w-3" aria-hidden="true" /> Petunjuk Arah Google Maps
+                </a>
+              )}
+            </div>
           </div>
 
           <MapWrapper

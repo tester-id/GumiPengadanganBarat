@@ -35,6 +35,7 @@ export interface UmkmCommodity {
   videoUrl?: string | null;
   establishedYear?: number | null;
   operatingHours?: string | null;
+  googleMapsUrl?: string | null;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -55,6 +56,7 @@ export interface HeritageSite {
   historicalHighlights: string[];
   keyArtifactsOrRelics?: string[];
   googleMapsUrl: string;
+  imageUrl?: string | null;
   galleryImages: string[];
   videoUrl?: string | null;
   qrCodeValue: string;

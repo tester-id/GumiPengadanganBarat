@@ -281,8 +281,26 @@ function optionalUrl(
   }
 
   if (mode === 'video') {
+    let videoId: string | null = null;
+    if (host === 'youtu.be') {
+      videoId = url.pathname.slice(1);
+    } else if (host === 'www.youtube.com' || host === 'youtube.com' || host === 'm.youtube.com') {
+      if (url.pathname.startsWith('/embed/')) {
+        videoId = url.pathname.replace('/embed/', '');
+      } else if (url.pathname === '/watch') {
+        videoId = url.searchParams.get('v');
+      } else if (url.pathname.startsWith('/shorts/')) {
+        videoId = url.pathname.replace('/shorts/', '');
+      }
+    }
+    if (videoId) {
+      const cleanId = videoId.split(/[?&#]/)[0];
+      if (cleanId) {
+        return `https://www.youtube.com/embed/${cleanId}`;
+      }
+    }
     if (!ALLOWED_VIDEO_HOSTS.includes(host)) {
-      c.add(field, 'hanya menerima tautan embed YouTube (https://www.youtube.com/embed/...).');
+      c.add(field, 'hanya menerima tautan YouTube (https://www.youtube.com/embed/..., watch?v=..., atau youtu.be/...).');
       return null;
     }
     if (!url.pathname.startsWith('/embed/') || url.pathname.length <= '/embed/'.length) {
@@ -303,6 +321,40 @@ function optionalUrl(
   return url.toString();
 }
 
+function validateSocialLinks(c: IssueCollector, raw: unknown): Record<string, string> {
+  if (!isPlainObject(raw)) return {};
+  const links: Record<string, string> = {};
+  for (const key of ['instagram', 'tiktok', 'facebook', 'youtube'] as const) {
+    const value = cleanText(raw[key]);
+    if (!value) continue;
+    try {
+      const url = new URL(value);
+      if (url.protocol !== 'https:') {
+        c.add(`socialLinks.${key}`, `tautan ${key} harus menggunakan https.`);
+        continue;
+      }
+      links[key] = url.toString();
+    } catch {
+      c.add(`socialLinks.${key}`, `tautan ${key} bukan URL yang valid.`);
+    }
+  }
+  return links;
+}
+
+function validateGalleryImages(c: IssueCollector, raw: unknown, field = 'galleryImages'): string[] {
+  if (!Array.isArray(raw)) return [];
+  const list: string[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const validated = optionalUrl(c, `${field}[${i}]`, raw[i], 'image');
+    if (validated) list.push(validated);
+  }
+  if (list.length > 12) {
+    c.add(field, 'maksimal 12 foto galeri yang dapat disimpan.');
+    return list.slice(0, 12);
+  }
+  return list;
+}
+
 /* ------------------------------------------------------------------ */
 /* Entity payloads (snake_case, ready for PostgREST)                   */
 /* ------------------------------------------------------------------ */
@@ -317,6 +369,12 @@ export interface CommodityWritePayload {
   longitude: number;
   description: string | null;
   address: string | null;
+  gallery_images: string[];
+  video_url: string | null;
+  social_links: Record<string, string>;
+  established_year: number | null;
+  operating_hours: string | null;
+  google_maps_url: string | null;
   status: PublicationStatus;
 }
 
@@ -348,6 +406,25 @@ export function parseCommodityInput(raw: unknown): CommodityWritePayload {
     c.add('address', 'wajib diisi sebelum UMKM dipublikasikan ke peta publik.');
   }
 
+  const rawGallery = raw.galleryImages ?? raw.gallery_images ?? [];
+  const galleryImages = validateGalleryImages(c, rawGallery, 'galleryImages');
+  const videoUrl = optionalUrl(c, 'videoUrl', raw.videoUrl ?? raw.video_url, 'video');
+  const socialLinks = validateSocialLinks(c, raw.socialLinks ?? raw.social_links);
+  const operatingHours = optionalText(raw.operatingHours ?? raw.operating_hours, 120);
+
+  const establishedYearRaw = finiteNumber(raw.establishedYear ?? raw.established_year);
+  let establishedYear: number | null = null;
+  if (establishedYearRaw !== null) {
+    const yearInt = Math.round(establishedYearRaw);
+    if (yearInt < 1900 || yearInt > 2100) {
+      c.add('establishedYear', 'tahun berdiri harus antara 1900 dan 2100.');
+    } else {
+      establishedYear = yearInt;
+    }
+  }
+
+  const googleMapsUrl = optionalUrl(c, 'googleMapsUrl', raw.googleMapsUrl ?? raw.google_maps_url, 'maps');
+
   c.throwIfAny();
 
   return {
@@ -360,6 +437,12 @@ export function parseCommodityInput(raw: unknown): CommodityWritePayload {
     longitude,
     description,
     address,
+    gallery_images: galleryImages,
+    video_url: videoUrl,
+    social_links: socialLinks,
+    established_year: establishedYear,
+    operating_hours: operatingHours,
+    google_maps_url: googleMapsUrl,
     status,
   };
 }
@@ -436,6 +519,7 @@ export interface HeritageWritePayload {
   full_narrative: string;
   google_maps_url: string;
   image_url: string | null;
+  gallery_images: string[];
   video_url: string | null;
   status: PublicationStatus;
 }
@@ -474,12 +558,16 @@ export function parseHeritageInput(raw: unknown): HeritageWritePayload {
   if (cleanText(rawMapsUrl) === '') c.add('googleMapsUrl', 'wajib diisi untuk navigasi peziarah.');
   const mapsUrl = optionalUrl(c, 'googleMapsUrl', rawMapsUrl, 'maps');
 
-  const imageUrl = optionalUrl(
-    c,
-    'imageUrl',
-    raw.imageUrl ?? raw.image_url ?? (Array.isArray(raw.galleryImages) ? raw.galleryImages[0] : undefined),
-    'image'
-  );
+  const rawGallery = raw.galleryImages ?? raw.gallery_images ?? [];
+  let galleryImages = validateGalleryImages(c, rawGallery, 'galleryImages');
+
+  const rawImageUrl = raw.imageUrl ?? raw.image_url ?? galleryImages[0];
+  const imageUrl = optionalUrl(c, 'imageUrl', rawImageUrl, 'image');
+
+  if (imageUrl && !galleryImages.includes(imageUrl)) {
+    galleryImages = [imageUrl, ...galleryImages];
+  }
+
   const videoUrl = optionalUrl(c, 'videoUrl', raw.videoUrl ?? raw.video_url, 'video');
   const status = requiredStatus(c, raw.status, 'DRAFT');
 
@@ -496,8 +584,63 @@ export function parseHeritageInput(raw: unknown): HeritageWritePayload {
     short_desc: shortDesc,
     full_narrative: fullNarrative,
     google_maps_url: mapsUrl as string,
-    image_url: imageUrl,
+    image_url: imageUrl || (galleryImages[0] ?? null),
+    gallery_images: galleryImages,
     video_url: videoUrl,
     status,
+  };
+}
+
+export interface ProductionRecordWritePayload {
+  dusun_id: string | null;
+  commodity_name: string;
+  farmer_group: string;
+  year: number;
+  volume_tonnes: number;
+}
+
+export function parseProductionRecordInput(raw: unknown): ProductionRecordWritePayload {
+  if (!isPlainObject(raw)) {
+    throw new ValidationError([{ field: 'body', message: 'payload harus berupa objek JSON.' }]);
+  }
+  const c = new IssueCollector();
+
+  const commodityName = requiredText(c, 'commodityName', raw.commodityName ?? raw.commodity_name, 2, 100);
+  const farmerGroup = cleanText(raw.farmerGroup ?? raw.farmer_group) || '-';
+
+  const rawYear = finiteNumber(raw.year);
+  if (rawYear === null || !Number.isInteger(rawYear)) {
+    c.add('year', 'tahun panen wajib berupa bilangan bulat (contoh: 2024).');
+  } else if (rawYear < 1990 || rawYear > 2100) {
+    c.add('year', 'tahun panen harus antara 1990 dan 2100.');
+  }
+
+  const rawVolume = finiteNumber(raw.volumeTonnes ?? raw.volume_tonnes);
+  if (rawVolume === null) {
+    c.add('volumeTonnes', 'volume panen wajib berupa angka desimal.');
+  } else if (rawVolume < 0) {
+    c.add('volumeTonnes', 'volume panen tidak boleh bernilai negatif.');
+  } else if (rawVolume > 1_000_000) {
+    c.add('volumeTonnes', 'volume panen terlalu besar (maksimal 1.000.000 ton).');
+  }
+
+  const rawDusunId = cleanText(raw.dusunId ?? raw.dusun_id);
+  let dusunId: string | null = null;
+  if (rawDusunId !== '') {
+    if (!isUuid(rawDusunId)) {
+      c.add('dusunId', 'dusun ID tidak valid (harus berupa UUID).');
+    } else {
+      dusunId = rawDusunId;
+    }
+  }
+
+  c.throwIfAny();
+
+  return {
+    dusun_id: dusunId,
+    commodity_name: commodityName,
+    farmer_group: farmerGroup,
+    year: rawYear as number,
+    volume_tonnes: Math.round((rawVolume as number) * 1000) / 1000,
   };
 }

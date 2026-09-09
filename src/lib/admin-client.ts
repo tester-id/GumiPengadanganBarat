@@ -58,7 +58,7 @@ async function request<T>(url: string, init: RequestInit): Promise<T> {
   return ((payload as { data?: T })?.data ?? (payload as T)) as T;
 }
 
-export type EntityKind = 'commodities' | 'products' | 'heritage';
+export type EntityKind = 'commodities' | 'products' | 'heritage' | 'production-records';
 
 export function createEntity<T>(kind: EntityKind, body: unknown): Promise<T> {
   return request<T>(`/api/${kind}`, { method: 'POST', body: JSON.stringify(body) });

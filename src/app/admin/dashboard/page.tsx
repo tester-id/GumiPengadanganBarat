@@ -17,31 +17,26 @@ import {
   ShoppingBag,
   Store,
   Trash2,
+  TrendingUp,
 } from 'lucide-react';
 import CommodityModal from '@/components/admin/CommodityModal';
 import HeritageSiteModal from '@/components/admin/HeritageSiteModal';
 import ProductModal from '@/components/admin/ProductModal';
+import ProductionRecordModal from '@/components/admin/ProductionRecordModal';
 import { TableSkeleton } from '@/components/admin/TableSkeleton';
 import { createClient } from '@/lib/supabase/client';
 import { ApiError, deleteEntity } from '@/lib/admin-client';
-import { mapCommodity, mapHeritageSite, mapProduct } from '@/lib/data/mappers';
-import type { HeritageSite, Product, PublicationStatus, UmkmCommodity } from '@/lib/types';
+import { mapCommodity, mapHeritageSite, mapProduct, mapProductionRecord } from '@/lib/data/mappers';
+import type { HeritageSite, Product, ProductionRecord, PublicationStatus, UmkmCommodity } from '@/lib/types';
 
 /**
  * Admin dashboard.
  *
  * Authentication is handled by `src/middleware.ts`, which redirects an
- * anonymous request to `/admin/login` before this module is ever served. The
- * previous version guarded itself with a `useEffect` redirect, which meant the
- * whole dashboard bundle shipped to anonymous visitors and admin chrome painted
- * for a moment before the redirect fired. What remains here is a session
- * *listener*, so a sign-out or an expiry in another tab moves this one too.
- *
- * Reads use the browser Supabase client (RLS shows the admin drafts as well as
- * published rows); writes go through `/api/*` so they pass `src/lib/validation.ts`.
+ * anonymous request to `/admin/login` before this module is ever served.
  */
 
-type TabKey = 'UMKM' | 'PRODUCTS' | 'HERITAGE';
+type TabKey = 'UMKM' | 'PRODUCTS' | 'HERITAGE' | 'PRODUCTION';
 
 const STATUS_BADGE: Record<PublicationStatus, string> = {
   PUBLISHED: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
@@ -79,6 +74,8 @@ export default function AdminDashboardPage() {
   const [umkms, setUmkms] = useState<UmkmCommodity[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [heritageSites, setHeritageSites] = useState<HeritageSite[]>([]);
+  const [productionRecords, setProductionRecords] = useState<ProductionRecord[]>([]);
+  const [dusuns, setDusuns] = useState<{ id: string; name: string }[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -98,6 +95,10 @@ export default function AdminDashboardPage() {
     open: false,
     editing: null,
   });
+  const [productionModal, setProductionModal] = useState<{ open: boolean; editing: ProductionRecord | null }>({
+    open: false,
+    editing: null,
+  });
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
@@ -106,14 +107,18 @@ export default function AdminDashboardPage() {
     try {
       const supabase = createClient();
 
-      // One round trip instead of three sequential awaits.
-      const [heritageResult, umkmResult, productResult] = await Promise.all([
+      const [heritageResult, umkmResult, productResult, productionResult, dusunResult] = await Promise.all([
         supabase.from('heritage_sites').select('*').order('order_in_trail', { ascending: true }),
         supabase.from('umkm_commodities').select('*').order('created_at', { ascending: false }),
         supabase
           .from('products')
           .select('*, umkm_commodities(*)')
           .order('created_at', { ascending: false }),
+        supabase
+          .from('production_records')
+          .select('*, dusun(id, name)')
+          .order('year', { ascending: false }),
+        supabase.from('dusun').select('id, name').order('name', { ascending: true }),
       ]);
 
       const failure = heritageResult.error ?? umkmResult.error ?? productResult.error;
@@ -122,10 +127,11 @@ export default function AdminDashboardPage() {
       setHeritageSites((heritageResult.data ?? []).map(mapHeritageSite));
       setUmkms((umkmResult.data ?? []).map(mapCommodity));
       setProducts((productResult.data ?? []).map(mapProduct));
+      setProductionRecords((productionResult.data ?? []).map(mapProductionRecord));
+      if (dusunResult.data && dusunResult.data.length > 0) {
+        setDusuns(dusunResult.data.map((d) => ({ id: String(d.id), name: String(d.name) })));
+      }
     } catch (error) {
-      // No dummy-data fallback: an admin must be able to tell "the database is
-      // unreachable" apart from "there are no records yet", or they will keep
-      // re-entering rows that are already there.
       setLoadError(
         (error as { message?: string })?.message ??
           'Gagal memuat data dari Supabase. Periksa koneksi dan konfigurasi environment.'
@@ -145,8 +151,6 @@ export default function AdminDashboardPage() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
-      // Middleware guards navigation, but a token that expires while this tab
-      // sits open would otherwise leave a dead dashboard on screen.
       if (event === 'SIGNED_OUT') router.replace('/admin/login');
     });
 
@@ -160,7 +164,7 @@ export default function AdminDashboardPage() {
   };
 
   const handleDelete = async (
-    kind: 'commodities' | 'products' | 'heritage',
+    kind: 'commodities' | 'products' | 'heritage' | 'production-records',
     id: string,
     label: string
   ) => {
@@ -185,12 +189,13 @@ export default function AdminDashboardPage() {
       UMKM: umkms.length,
       PRODUCTS: products.length,
       HERITAGE: heritageSites.length,
+      PRODUCTION: productionRecords.length,
       draft:
         umkms.filter((item) => item.status !== 'PUBLISHED').length +
         products.filter((item) => item.status !== 'PUBLISHED').length +
         heritageSites.filter((item) => item.status !== 'PUBLISHED').length,
     }),
-    [umkms, products, heritageSites]
+    [umkms, products, heritageSites, productionRecords]
   );
 
   const tabs: { key: TabKey; label: string; icon: React.ReactNode; count: number }[] = [
@@ -206,6 +211,12 @@ export default function AdminDashboardPage() {
       label: 'Situs Sejarah',
       icon: <ScrollText className="h-4 w-4" aria-hidden="true" />,
       count: counts.HERITAGE,
+    },
+    {
+      key: 'PRODUCTION',
+      label: 'Tren & Panen Desa',
+      icon: <TrendingUp className="h-4 w-4" aria-hidden="true" />,
+      count: counts.PRODUCTION,
     },
   ];
 
@@ -310,6 +321,9 @@ export default function AdminDashboardPage() {
                         `Pemilik: ${umkm.ownerName}`,
                         `WA: ${umkm.phoneNumber}`,
                         `${umkm.latitude.toFixed(5)}, ${umkm.longitude.toFixed(5)}`,
+                        umkm.galleryImages && umkm.galleryImages.length > 0
+                          ? `${umkm.galleryImages.length} foto`
+                          : null,
                       ]}
                       href={umkm.status === 'PUBLISHED' ? `/umkm/${umkm.slug}` : undefined}
                       busy={busyId === umkm.id}
@@ -371,7 +385,13 @@ export default function AdminDashboardPage() {
                       key={site.id}
                       title={`Titik ${site.orderInTrail} · ${site.name}`}
                       status={site.status}
-                      meta={[site.subcategory, site.address]}
+                      meta={[
+                        site.subcategory,
+                        site.address,
+                        site.galleryImages && site.galleryImages.length > 0
+                          ? `${site.galleryImages.length} foto galeri`
+                          : null,
+                      ]}
                       href={site.status === 'PUBLISHED' ? `/histories/${site.slug}` : undefined}
                       busy={busyId === site.id}
                       onEdit={() => setHeritageModal({ open: true, editing: site })}
@@ -382,14 +402,41 @@ export default function AdminDashboardPage() {
               )}
             </>
           )}
+
+          {activeTab === 'PRODUCTION' && (
+            <>
+              <SectionBar
+                title="Histori & Tren Produksi Komoditas (Validitas Panen Tahunan)"
+                onAdd={() => setProductionModal({ open: true, editing: null })}
+                addLabel="Tambah Data Panen"
+              />
+              {productionRecords.length === 0 ? (
+                <EmptyRow message="Belum ada data historis panen yang tercatat." />
+              ) : (
+                <ul className="space-y-3">
+                  {productionRecords.map((rec) => (
+                    <RowCard
+                      key={rec.id}
+                      title={`${rec.commodityName} (${rec.year})`}
+                      meta={[
+                        rec.farmerGroup && rec.farmerGroup !== '-' ? `Poktan: ${rec.farmerGroup}` : 'Poktan: Umum',
+                        rec.dusunName ? `Dusun: ${rec.dusunName}` : 'Dusun: -',
+                        `Volume: ${rec.volumeTonnes.toLocaleString('id-ID')} ton`,
+                      ]}
+                      busy={busyId === rec.id}
+                      onEdit={() => setProductionModal({ open: true, editing: rec })}
+                      onDelete={() =>
+                        handleDelete('production-records', rec.id, `${rec.commodityName} (${rec.year})`)
+                      }
+                    />
+                  ))}
+                </ul>
+              )}
+            </>
+          )}
         </section>
       )}
 
-      {/*
-        Keyed on the record id so React discards the previous form state when a
-        different row is opened. Without the key, editing row B right after row A
-        re-used A's `useState` initial values.
-      */}
       {commodityModal.open && (
         <CommodityModal
           key={commodityModal.editing?.id ?? 'new-commodity'}
@@ -418,6 +465,17 @@ export default function AdminDashboardPage() {
           onClose={() => setHeritageModal({ open: false, editing: null })}
           onSaved={fetchAll}
           initialData={heritageModal.editing}
+        />
+      )}
+
+      {productionModal.open && (
+        <ProductionRecordModal
+          key={productionModal.editing?.id ?? 'new-production'}
+          isOpen
+          onClose={() => setProductionModal({ open: false, editing: null })}
+          onSaved={fetchAll}
+          initialData={productionModal.editing}
+          dusunList={dusuns.length > 0 ? dusuns : undefined}
         />
       )}
     </div>
@@ -485,7 +543,7 @@ function RowCard({
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="truncate text-sm font-bold text-white">{title}</h3>
-          <StatusBadge status={status} />
+          {status && <StatusBadge status={status} />}
         </div>
         <p className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-400">
           {meta.filter(Boolean).map((entry, index) => (

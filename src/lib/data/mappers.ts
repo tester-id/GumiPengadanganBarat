@@ -141,6 +141,7 @@ export function mapCommodity(row: CommodityRow): UmkmCommodity {
     socialLinks: asSocialLinks(row.social_links),
     establishedYear: row.established_year == null ? undefined : asNumber(row.established_year),
     operatingHours: asText(row.operating_hours) ?? undefined,
+    googleMapsUrl: asText(row.google_maps_url) ?? undefined,
     createdAt: asText(row.created_at) ?? undefined,
     updatedAt: asText(row.updated_at) ?? undefined,
   };
@@ -173,6 +174,8 @@ export function mapHeritageSite(row: Record<string, unknown>): HeritageSite {
   const slug = asText(row.slug) ?? id;
   const shortDesc = String(row.short_desc ?? '');
   const imageUrl = asRenderableImage(row.image_url);
+  const gallery = asStringArray(row.gallery_images);
+  const galleryImages = gallery.length > 0 ? gallery : (imageUrl ? [imageUrl] : []);
 
   return {
     id,
@@ -190,7 +193,8 @@ export function mapHeritageSite(row: Record<string, unknown>): HeritageSite {
     historicalHighlights: shortDesc ? [shortDesc] : [],
     keyArtifactsOrRelics: [],
     googleMapsUrl: asText(row.google_maps_url) ?? '',
-    galleryImages: imageUrl ? [imageUrl] : [],
+    imageUrl: imageUrl || (galleryImages[0] ?? null),
+    galleryImages,
     videoUrl: asText(row.video_url),
     // The printed plaque must point at the canonical origin, never at a preview
     // deployment URL, or every scan lands on a dead host once that build ages out.

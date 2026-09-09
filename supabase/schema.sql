@@ -51,6 +51,7 @@ CREATE TABLE IF NOT EXISTS public.umkm_commodities (
 
 ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS slug TEXT;
 ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS geom geometry(Point, 4326);
+ALTER TABLE public.umkm_commodities ADD COLUMN IF NOT EXISTS google_maps_url TEXT;
 ALTER TABLE public.umkm_commodities ALTER COLUMN created_at SET DEFAULT NOW();
 ALTER TABLE public.umkm_commodities ALTER COLUMN updated_at SET DEFAULT NOW();
 
@@ -87,6 +88,7 @@ CREATE TABLE IF NOT EXISTS public.heritage_sites (
     full_narrative TEXT NOT NULL,
     google_maps_url TEXT NOT NULL,
     image_url TEXT,
+    gallery_images TEXT[] DEFAULT '{}'::text[] NOT NULL,
     video_url TEXT,
     geom geometry(Point, 4326),
     created_at TIMESTAMPTZ DEFAULT NOW() NOT NULL,

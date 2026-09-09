@@ -43,7 +43,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
       .from('heritage_sites')
       .update(payload)
       .eq('id', idCheck.id)
-      .select('id,slug,name,subcategory,status,order_in_trail,latitude,longitude')
+      .select('id,slug,name,subcategory,status,order_in_trail,latitude,longitude,address,short_desc,full_narrative,google_maps_url,image_url,gallery_images,video_url')
       .maybeSingle();
 
     if (error) throw error;

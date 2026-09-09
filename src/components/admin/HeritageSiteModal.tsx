@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Globe, MapPin, ScrollText } from 'lucide-react';
+import { Camera, Globe, MapPin, ScrollText } from 'lucide-react';
 import MapWrapper from '@/components/map/MapWrapper';
 import type { HeritageSite, PublicationStatus } from '@/lib/types';
 import { VILLAGE_CENTER } from '@/lib/env';
@@ -9,6 +9,7 @@ import { slugify } from '@/lib/validation';
 import { ApiError, createEntity, issuesByField, updateEntity } from '@/lib/admin-client';
 import { FormShell, StatusPicker, TextArea, TextInput } from './FormShell';
 import ImageUploadField from './ImageUploadField';
+import GalleryUploadField from './GalleryUploadField';
 
 interface HeritageSiteModalProps {
   isOpen: boolean;
@@ -35,7 +36,11 @@ export default function HeritageSiteModal({
   const [fullNarrative, setFullNarrative] = useState(initialData?.fullNarrative ?? '');
   const [googleMapsUrl, setGoogleMapsUrl] = useState(initialData?.googleMapsUrl ?? '');
   const [videoUrl, setVideoUrl] = useState(initialData?.videoUrl ?? '');
-  const [imageUrl, setImageUrl] = useState(initialData?.galleryImages?.[0] ?? '');
+
+  const initialImages = initialData?.galleryImages ?? [];
+  const [imageUrl, setImageUrl] = useState(initialImages[0] ?? '');
+  const [galleryImages, setGalleryImages] = useState<string[]>(initialImages.slice(1));
+
   const [status, setStatus] = useState<PublicationStatus>(initialData?.status ?? 'DRAFT');
 
   const [showMapPicker, setShowMapPicker] = useState(false);
@@ -54,6 +59,12 @@ export default function HeritageSiteModal({
     setFormError(null);
     setFieldErrors({});
 
+    const combinedGallery: string[] = [];
+    if (imageUrl) combinedGallery.push(imageUrl);
+    for (const img of galleryImages) {
+      if (img && !combinedGallery.includes(img)) combinedGallery.push(img);
+    }
+
     const payload = {
       name,
       slug,
@@ -65,8 +76,9 @@ export default function HeritageSiteModal({
       shortDescription,
       fullNarrative,
       googleMapsUrl,
-      videoUrl,
-      imageUrl,
+      videoUrl: videoUrl.trim() || null,
+      imageUrl: imageUrl || combinedGallery[0] || null,
+      galleryImages: combinedGallery,
       status,
     };
 
@@ -97,8 +109,6 @@ export default function HeritageSiteModal({
     Number.isFinite(numericLng) ? numericLng : VILLAGE_CENTER.lng,
   ];
 
-  // Mirrors the minimum in parseHeritageInput, so the admin sees the shortfall
-  // while typing instead of only after the server rejects the save.
   const narrativeLength = fullNarrative.trim().length;
 
   return (
@@ -266,13 +276,30 @@ export default function HeritageSiteModal({
         error={fieldErrors.fullNarrative}
       />
 
-      <ImageUploadField
-        label="Foto Utama Situs"
-        value={imageUrl}
-        onChange={setImageUrl}
-        folder={`heritage/${slug || 'umum'}`}
-        error={fieldErrors.imageUrl}
-      />
+      <div className="space-y-4 border-t border-slate-800/80 pt-4">
+        <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
+          <Camera className="h-4 w-4" aria-hidden="true" />
+          Dokumentasi Visual &amp; Galeri Foto Sejarah
+        </h3>
+
+        <ImageUploadField
+          label="Foto Utama Situs (Tampil di Cover Banner & Popup Peta)"
+          value={imageUrl}
+          onChange={setImageUrl}
+          folder={`heritage/${slug || 'umum'}/cover`}
+          error={fieldErrors.imageUrl}
+        />
+
+        <GalleryUploadField
+          label="Galeri Foto Sejarah &amp; Religi (+ Tambah Foto Dokumentasi)"
+          images={galleryImages}
+          onChange={setGalleryImages}
+          folder={`heritage/${slug || 'umum'}/gallery`}
+          maxImages={11}
+          hint="Unggah foto artefak kuno, pohon sakral, batu prasasti, dan suasana ziarah situs (maksimal 11 foto tambahan)."
+          error={fieldErrors.galleryImages}
+        />
+      </div>
 
       <TextInput
         label="Tautan Video Dokumenter (YouTube)"
@@ -280,8 +307,8 @@ export default function HeritageSiteModal({
         mono
         value={videoUrl ?? ''}
         onChange={(event) => setVideoUrl(event.target.value)}
-        placeholder="https://www.youtube.com/embed/VIDEO_ID"
-        hint="Gunakan format embed. Video di-stream YouTube, tanpa beban bandwidth desa."
+        placeholder="https://www.youtube.com/watch?v=... atau https://www.youtube.com/embed/..."
+        hint="Mendukung link YouTube biasa maupun format embed. Video di-stream YouTube, tanpa beban bandwidth desa."
         error={fieldErrors.videoUrl}
       />
 

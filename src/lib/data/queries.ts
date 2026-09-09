@@ -43,7 +43,7 @@ const COMMODITY_COLUMNS =
  * tens of kilobytes the homepage never renders.
  */
 const COMMODITY_DETAIL_COLUMNS =
-  `${COMMODITY_COLUMNS},gallery_images,video_url,social_links,established_year,operating_hours`;
+  `${COMMODITY_COLUMNS},gallery_images,video_url,social_links,established_year,operating_hours,google_maps_url`;
 
 /** Columns needed for a catalogue card, plus the parent shop for the WA link. */
 const PRODUCT_COLUMNS =
@@ -51,11 +51,11 @@ const PRODUCT_COLUMNS =
   `umkm_commodities!inner(${COMMODITY_COLUMNS})`;
 
 const HERITAGE_COLUMNS =
-  'id,slug,name,subcategory,status,order_in_trail,latitude,longitude,address,short_desc,full_narrative,google_maps_url,image_url,video_url';
+  'id,slug,name,subcategory,status,order_in_trail,latitude,longitude,address,short_desc,full_narrative,google_maps_url,image_url,gallery_images,video_url';
 
 /** Heritage list view: the long narrative is ~10 KB per row and unused there. */
 const HERITAGE_LIST_COLUMNS =
-  'id,slug,name,subcategory,status,order_in_trail,latitude,longitude,address,short_desc,google_maps_url,image_url';
+  'id,slug,name,subcategory,status,order_in_trail,latitude,longitude,address,short_desc,google_maps_url,image_url,gallery_images';
 
 function logFailure(scope: string, error: unknown): void {
   // Server-side only. Surfaces in `vercel logs` without ever reaching a visitor.

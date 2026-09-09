@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     const { data, error } = await authedSupabase()
       .from('heritage_sites')
       .insert([payload])
-      .select('id,slug,name,subcategory,status,order_in_trail,latitude,longitude')
+      .select('id,slug,name,subcategory,status,order_in_trail,latitude,longitude,address,short_desc,full_narrative,google_maps_url,image_url,gallery_images,video_url')
       .single();
 
     if (error) throw error;

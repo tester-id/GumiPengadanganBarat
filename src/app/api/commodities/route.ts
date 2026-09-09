@@ -51,7 +51,7 @@ export async function POST(request: Request) {
       // forgeable and is deliberately ignored by parseCommodityInput.
       .insert([{ ...payload, owner_id: auth.user.id }])
       .select(
-        'id,slug,name,category,status,owner_name,phone_number,latitude,longitude,description,address'
+        'id,slug,name,category,status,owner_name,phone_number,latitude,longitude,description,address,gallery_images,video_url,social_links,established_year,operating_hours,google_maps_url'
       )
       .single();
 

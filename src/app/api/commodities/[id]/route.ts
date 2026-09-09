@@ -46,7 +46,7 @@ export async function PUT(request: Request, { params }: RouteContext) {
       .update(payload)
       .eq('id', idCheck.id)
       .select(
-        'id,slug,name,category,status,owner_name,phone_number,latitude,longitude,description,address'
+        'id,slug,name,category,status,owner_name,phone_number,latitude,longitude,description,address,gallery_images,video_url,social_links,established_year,operating_hours,google_maps_url'
       )
       .maybeSingle();
 
