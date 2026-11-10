@@ -1,30 +1,32 @@
 ---
 name: gumi-pengadangan-barat-architecture
-description: Behavioral, technical, zero-cost PostGIS GIS mapping, Framer Motion parallax performance, and Supabase database conventions for Gumi Pengadangan Barat.
+description: Behavioral, technical, single-VPS PostGIS GIS mapping, Framer Motion parallax performance, and Laravel 11 + Supabase database conventions for Gumi Pengadangan Barat.
 ---
 
-# Gumi Pengadangan Barat - Skill & Architectural Guidelines
+# Gumi Pengadangan Barat - Skill & Architectural Guidelines (v2.0)
 
-This skill defines the technical standards, UX patterns, and zero-cost architectural constraints for **Gumi Pengadangan Barat**, an official GIS geospasial portal and e-katalog digital platform for village communities in Lombok Timur, NTB.
+Skill ini mendefinisikan standar teknis, pola UX, dan batasan arsitektur untuk **Gumi Pengadangan Barat**, portal GIS geospasial dan e-katalog digital resmi Desa Pengadangan Barat, Kec. Pringgabaya, Kab. Lombok Timur, NTB.
 
 ---
 
-## 1. Core Philosophy & Zero-Cost Hosting Constraints
+## 1. Core Philosophy & Single-VPS Hosting Constraints
 
-- **Zero API Fee Guarantee**: Never introduce paid services (Google Maps API, Mapbox, Stripe, Midtrans). Always use open-source or free-tier equivalents.
-- **Frontend Stack**: Next.js 14 App Router (TypeScript), Tailwind CSS, Framer Motion v11.
-- **GIS Mapping**: Leaflet.js (`react-leaflet`) with OpenStreetMap tiles. All Leaflet components **MUST** be dynamically imported with `{ ssr: false }` to prevent Next.js server-side `window is not defined` crashes.
-- **Database & Spatial Engine**: Supabase Free Tier (PostgreSQL + PostGIS extension `geometry(Point, 4326)`). Use Prisma ORM for type-safe queries and raw SQL DDL triggers (`supabase/schema.sql`) for PostGIS spatial indexing `USING GIST (geom)`.
-- **Media Storage**: Supabase Storage Free Tier (`umkm-products` bucket). Image uploads must be validated client-side (Max 2MB per file) and stored under structured paths: `products/[umkmId]/[timestamp]_[filename]`.
-- **Checkout Gateway**: WhatsApp Direct Link (`https://wa.me/[phone]?text=[encoded_message]`).
+- **Fixed-Cost Single-VPS:** Seluruh layanan (Next.js, Laravel 11, Supabase self-hosted, Coolify) berjalan di 1 VPS Hostinger KVM 2 (2 vCPU, 8 GB RAM, 100 GB NVMe, 8 TB bandwidth).
+- **Zero API Fee Guarantee**: Dilarang menggunakan layanan berbayar pihak ketiga (Google Maps API, Mapbox, Stripe, Midtrans). Seluruh stack adalah open-source atau self-hosted.
+- **Frontend Stack**: Next.js 14 App Router (TypeScript), Tailwind CSS, Framer Motion v11, react-player (YouTube embed).
+- **Backend API Stack**: Laravel 11, PHP 8.3-FPM, Laravel Sanctum untuk sesi admin.
+- **GIS Mapping**: Leaflet.js (`react-leaflet`, `Leaflet.markercluster`) dengan OpenStreetMap tiles (atribusi OSM wajib). Semua komponen Leaflet **WAJIB** diimpor dinamis dengan `{ ssr: false }`.
+- **Database & Spatial Engine**: Supabase self-hosted (PostgreSQL 15 + PostGIS 3.3). Laravel adalah satu-satunya gerbang akses database. Koordinat disimpan sebagai `geometry(Point, 4326)`, rute sebagai `geometry(LineString, 4326)`, dan batas dusun sebagai `geometry(MultiPolygon, 4326)` dengan spatial index `USING GIST (geom)`.
+- **Media Storage**: Supabase Storage self-hosted (`umkm-products` bucket). Unggahan divalidasi dan dikonversi ke WebP di sisi server oleh Laravel (maksimal 2 MB).
+- **Checkout Gateway**: WhatsApp Direct Link (`https://wa.me/<nomor>?text=...`).
 
 ---
 
 ## 2. Framer Motion Parallax Performance Rules
 
-To achieve high-performance 60 FPS parallax effects matching modern web standards (e.g. `superdesign.dev/library`):
+Untuk menghasilkan efek parallax 60 FPS yang mulus dan ramah perangkat seluler:
 
-1. **Hardware Acceleration**: Always animate GPU-accelerated CSS properties (`transform`, `opacity`). Avoid animating layout properties (`height`, `top`, `margin`).
+1. **Hardware Acceleration**: Selalu animasikan properti CSS terakselerasi GPU (`transform`, `opacity`). Hindari animasi layout properties (`height`, `top`, `margin`).
 2. **Scroll Driven Parallax Hooks**:
    ```typescript
    import { useScroll, useTransform, useSpring, motion } from 'framer-motion';
@@ -33,16 +35,17 @@ To achieve high-performance 60 FPS parallax effects matching modern web standard
    const smoothProgress = useSpring(scrollYProgress, { stiffness: 100, damping: 30, restDelta: 0.001 });
    const yDepth = useTransform(smoothProgress, [0, 1], ["0%", "50%"]);
    ```
-3. **Viewport Entry Triggers**: Use `whileInView={{ opacity: 1, y: 0 }}` with `viewport={{ once: true, margin: "-100px" }}` for smooth section reveals.
-4. **Spring Micro-interactions**: Use `type: "spring", stiffness: 400, damping: 25` for button hover and tap scale feedback (`whileHover={{ scale: 1.03 }}`, `whileTap={{ scale: 0.97 }}`).
+3. **Viewport Entry Triggers**: Gunakan `whileInView={{ opacity: 1, y: 0 }}` dengan `viewport={{ once: true, margin: "-100px" }}` untuk section reveal halus.
+4. **Spring Micro-interactions**: Gunakan `type: "spring", stiffness: 400, damping: 25` untuk feedback tombol (`whileHover={{ scale: 1.02 }}`, `whileTap={{ scale: 0.98 }}`).
 
 ---
 
 ## 3. GIS & Marker Color Conventions
 
 Default Map Center: **Pengadangan Barat Center (`Latitude: -8.6277, Longitude: 116.4258`, Zoom: 14)**.
+Batas Wilayah Valid (Bounding Box Desa): Lat `-8.6500` s.d. `-8.6000`, Long `116.4000` s.d. `116.4500`. Koordinat di luar batas ini ditolak oleh validasi Laravel.
 
-| Category | Label | Hex Code | Marker Pin |
+| Kategori | Label | Kode Warna Hex | Pin Marker |
 |---|---|---|---|
 | `AGRICULTURE` | Pertanian & Perkebunan | `#10b981` | 🟢 Emerald Green |
 | `CRAFTS` | Kerajinan & Tenun | `#3b82f6` | 🔵 Royal Blue |
@@ -54,9 +57,10 @@ Default Map Center: **Pengadangan Barat Center (`Latitude: -8.6277, Longitude: 1
 
 ## 4. Multi-Tenancy & Data Status Validation Rules
 
-1. **Strict Data Sanitation**: Every UMKM item and Product model rendered must validate non-null states and fall back to domain-matched default graphics rather than generic broken links.
-2. **Access Control**: Admin routes (`/admin/*`) require active Supabase Auth sessions verified via `supabase.auth.getUser()`. Client-side `localStorage` authentication checks are strictly prohibited.
-3. **Multi-Tenant Ownership Isolation**: E-Katalog products are strictly bound to their parent `umkm_id` with foreign key cascade deletion constraints (`ON DELETE CASCADE`).
+1. **Strict Data Sanitation**: Setiap UMKM dan Produk harus divalidasi non-null states dan fallback ke SVG grafis bertema desa jika gambar belum tersedia (tanpa placeholder generik).
+2. **Access Control**: Rute admin (`/admin/*`) dilindungi oleh sesi Laravel Sanctum yang diverifikasi via middleware Next.js ke `GET /api/v1/auth/user`. Penyimpanan token/status login di `localStorage` dilarang.
+3. **Multi-Tenant Ownership Isolation**: Produk e-katalog terikat ketat ke `umkm_id` induknya dengan foreign key constraint `ON DELETE CASCADE`.
+4. **Lifecycle & Soft-Archive**: Status mencakup `DRAFT`, `PUBLISHED`, dan `ARCHIVED`. Penghapusan UMKM menggunakan status `ARCHIVED` agar rekam jejak produksi/panen historis desa tidak hilang.
 
 ---
 
@@ -65,4 +69,4 @@ Default Map Center: **Pengadangan Barat Center (`Latitude: -8.6277, Longitude: 1
 - **Background**: Deep Slate Glassmorphism (`bg-slate-950`, `bg-slate-900/80 backdrop-blur-xl border border-slate-800`).
 - **Primary Color**: Emerald Green (`#059669`, `text-emerald-400`, `bg-emerald-500`).
 - **Accent Color**: Warm Amber Gold (`#f59e0b`, `text-amber-400`, `bg-amber-500`).
-- **Typography**: Sans-serif (Inter / Outfit) with `tracking-tight` headings and `leading-relaxed` body text.
+- **Typography**: Sans-serif (Inter / Outfit / Plus Jakarta Sans) dengan `tracking-tight` heading dan `leading-relaxed` body text.
