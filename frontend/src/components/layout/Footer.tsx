@@ -115,6 +115,17 @@ export default function Footer() {
                     className="object-contain"
                   />
                 </div>
+
+                 {/* KKN Logo */}
+                <div className="relative w-12 h-12 bg-white/95 rounded-xl p-1 shadow-md border border-slate-200 hover:scale-105 transition-transform flex items-center justify-center">
+                  <Image
+                    src="/kkn.png"
+                    alt="Logo GenBI"
+                    width={48}
+                    height={48}
+                    className="object-contain"
+                  />
+                </div>
               </div>
 
               <div className="flex items-center gap-1.5 text-emerald-400 text-[10px] font-semibold pt-1 border-t border-slate-800">
@@ -127,7 +138,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-12 pt-6 border-t border-slate-800/60 flex flex-col sm:flex-row justify-between items-center text-xs text-slate-500 gap-4">
-          <p>© {new Date().getFullYear()} Pemerintah Desa Pengadangan Barat & GenBI Komisariat Universitas Hamzanwadi. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} GenBI Komisariat Universitas Hamzanwadi & in Collaboration with KKN Pengadangan Barat. All rights reserved.</p>
           <div className="flex items-center gap-2 text-slate-400 font-medium">
             <Globe className="w-3.5 h-3.5 text-emerald-400" />
             <span>Gumi Pengadangan Barat • Lombok Timur, NTB</span>
