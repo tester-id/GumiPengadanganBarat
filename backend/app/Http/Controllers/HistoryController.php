@@ -7,6 +7,7 @@ use App\Models\HeritageSite;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Str;
 
 class HistoryController extends Controller
 {
@@ -30,8 +31,10 @@ class HistoryController extends Controller
     {
         $site = HeritageSite::query()
             ->where(function ($q) use ($slug) {
-                $q->where('slug', $slug)
-                  ->orWhere('id', $slug);
+                $q->where('slug', $slug);
+                if (Str::isUuid($slug)) {
+                    $q->orWhere('id', $slug);
+                }
             })
             ->published()
             ->first();

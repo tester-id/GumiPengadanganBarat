@@ -7,6 +7,7 @@ use App\Models\UmkmCommodity;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Support\Str;
 
 class UmkmController extends Controller
 {
@@ -49,8 +50,10 @@ class UmkmController extends Controller
     {
         $umkm = UmkmCommodity::query()
             ->where(function ($q) use ($slug) {
-                $q->where('slug', $slug)
-                  ->orWhere('id', $slug);
+                $q->where('slug', $slug);
+                if (Str::isUuid($slug)) {
+                    $q->orWhere('id', $slug);
+                }
             })
             ->published()
             ->with(['products' => function ($q) {
