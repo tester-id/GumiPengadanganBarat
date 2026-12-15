@@ -42,10 +42,20 @@ function getAuthHeader(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+function getXsrfToken(): string | null {
+  if (typeof document === 'undefined') return null;
+  const match = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith('XSRF-TOKEN='));
+  return match ? decodeURIComponent(match.split('=')[1]) : null;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
+  const xsrfToken = getXsrfToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     Accept: 'application/json',
+    ...(xsrfToken ? { 'X-XSRF-TOKEN': xsrfToken } : {}),
     ...getAuthHeader(),
     ...(init?.headers as Record<string, string>),
   };
@@ -167,8 +177,10 @@ export async function uploadImage(file: File | Blob, folder = 'products'): Promi
   formData.append('file', file);
   formData.append('folder', folder);
 
+  const xsrfToken = getXsrfToken();
   const headers: Record<string, string> = {
     Accept: 'application/json',
+    ...(xsrfToken ? { 'X-XSRF-TOKEN': xsrfToken } : {}),
     ...getAuthHeader(),
   };
 
