@@ -30,14 +30,16 @@ export default function HeritageSiteGrid({ sites }: HeritageSiteGridProps) {
   return (
     <>
       <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {sites.map((site, index) => (
+        {sites.map((site, index) => {
+          const coverImage = site.imageUrl || site.galleryImages?.[0];
+          return (
           <li key={site.id}>
             <Card className="group flex h-full flex-col justify-between hover:border-amber-500/40">
               <div className="space-y-4">
                 <div className="relative h-44 w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 sm:h-48">
-                  {site.galleryImages?.[0] ? (
+                  {coverImage ? (
                     <Image
-                      src={site.galleryImages[0]}
+                      src={coverImage}
                       alt={site.name}
                       fill
                       sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 33vw"
@@ -108,7 +110,8 @@ export default function HeritageSiteGrid({ sites }: HeritageSiteGridProps) {
               </div>
             </Card>
           </li>
-        ))}
+          );
+        })}
       </ul>
 
       <QrPlaqueDialog

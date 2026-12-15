@@ -101,6 +101,47 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* Infinite testimonial marquee with edge alpha mask                 */
+/* ------------------------------------------------------------------ */
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.marquee-mask {
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to right,
+    transparent 0%,
+    #000 10%,
+    #000 90%,
+    transparent 100%
+  );
+}
+
+.animate-marquee-slow {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 48s linear infinite;
+  will-change: transform;
+}
+
+.marquee-wrapper:hover .animate-marquee-slow,
+.marquee-wrapper:focus-within .animate-marquee-slow {
+  animation-play-state: paused;
+}
+
+/* ------------------------------------------------------------------ */
 /* Motion preferences                                                  */
 /* ------------------------------------------------------------------ */
 /*

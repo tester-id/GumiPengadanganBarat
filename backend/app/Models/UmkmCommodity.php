@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Casts\PgTextArray;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -42,7 +43,7 @@ class UmkmCommodity extends Model
         'latitude' => 'float',
         'longitude' => 'float',
         'established_year' => 'integer',
-        'gallery_images' => 'array',
+        'gallery_images' => PgTextArray::class,
         'social_links' => 'array',
     ];
 

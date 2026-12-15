@@ -17,6 +17,22 @@ class HeritageSiteResource extends JsonResource
         $siteOrigin = rtrim(config('app.url', 'https://gumipengadanganbarat.my.id'), '/');
         $qrCodeValue = "{$siteOrigin}/histories/{$this->slug}";
 
+        $imageUrl = $this->image_url ? (string) $this->image_url : null;
+        $rawGallery = is_array($this->gallery_images)
+            ? array_values(array_filter($this->gallery_images, fn ($url) => is_string($url) && trim($url) !== ''))
+            : [];
+
+        if (!empty($rawGallery)) {
+            $galleryImages = $rawGallery;
+            if ($imageUrl && !in_array($imageUrl, $galleryImages, true)) {
+                array_unshift($galleryImages, $imageUrl);
+            }
+        } else {
+            $galleryImages = $imageUrl ? [$imageUrl] : [];
+        }
+
+        $resolvedImageUrl = $imageUrl ?? ($galleryImages[0] ?? null);
+
         return [
             'id' => (string) $this->id,
             'slug' => (string) $this->slug,
@@ -37,10 +53,10 @@ class HeritageSiteResource extends JsonResource
             'keyArtifactsOrRelics' => [],
             'googleMapsUrl' => (string) $this->google_maps_url,
             'google_maps_url' => (string) $this->google_maps_url,
-            'imageUrl' => $this->image_url ? (string) $this->image_url : null,
-            'image_url' => $this->image_url ? (string) $this->image_url : null,
-            'galleryImages' => is_array($this->gallery_images) ? $this->gallery_images : [],
-            'gallery_images' => is_array($this->gallery_images) ? $this->gallery_images : [],
+            'imageUrl' => $resolvedImageUrl,
+            'image_url' => $resolvedImageUrl,
+            'galleryImages' => $galleryImages,
+            'gallery_images' => $galleryImages,
             'videoUrl' => $this->video_url ? (string) $this->video_url : null,
             'video_url' => $this->video_url ? (string) $this->video_url : null,
             'qrCodeValue' => $qrCodeValue,

@@ -89,7 +89,7 @@ export default async function HeritageSiteDetailPage({ params }: PageProps) {
   return (
     <div className="min-h-screen space-y-12 pb-24">
       <ParallaxBanner
-        imageUrl={site.galleryImages?.[0]}
+        imageUrl={site.imageUrl || site.galleryImages?.[0]}
         alt={site.name}
         fallbackGradient="from-amber-950 via-slate-950 to-emerald-950"
         topBar={

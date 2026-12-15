@@ -13,6 +13,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import ParallaxHero from '@/components/home/ParallaxHero';
+import VillageReviewsMarquee from '@/components/home/VillageReviewsMarquee';
 import MapWrapper from '@/components/map/MapWrapper';
 import ProductCard from '@/components/katalog/ProductCard';
 import ProductionTrendSection from '@/components/stats/ProductionTrendSection';
@@ -96,52 +97,55 @@ export default async function HomePage() {
 
         {heritageSites.length > 0 ? (
           <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-5">
-            {heritageSites.slice(0, HOME_HERITAGE_LIMIT).map((site) => (
-              <Link
-                key={site.id}
-                href={`/histories/${site.slug}`}
-                className="glass-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-amber-500/20 transition-colors hover:border-amber-400/60"
-              >
-                <div className="relative h-32 w-full overflow-hidden bg-slate-900 sm:h-36">
-                  {site.galleryImages?.[0] ? (
-                    <Image
-                      src={site.galleryImages[0]}
-                      alt={site.name}
-                      fill
-                      sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
-                      loading="lazy"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center text-slate-600">
-                      <Landmark className="h-10 w-10" aria-hidden="true" />
-                    </div>
-                  )}
-                  <span className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber-500 text-xs font-black text-slate-950 shadow-lg">
-                    {site.orderInTrail}
-                  </span>
-                </div>
-
-                <div className="flex flex-1 flex-col justify-between space-y-2 p-4">
-                  <div>
-                    <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                      Titik {site.orderInTrail} Ziarah
+            {heritageSites.slice(0, HOME_HERITAGE_LIMIT).map((site) => {
+              const coverImage = site.imageUrl || site.galleryImages?.[0];
+              return (
+                <Link
+                  key={site.id}
+                  href={`/histories/${site.slug}`}
+                  className="glass-card group flex flex-col justify-between overflow-hidden rounded-2xl border border-amber-500/20 transition-colors hover:border-amber-400/60"
+                >
+                  <div className="relative h-32 w-full overflow-hidden bg-slate-900 sm:h-36">
+                    {coverImage ? (
+                      <Image
+                        src={coverImage}
+                        alt={site.name}
+                        fill
+                        sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
+                        loading="lazy"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-slate-600">
+                        <Landmark className="h-10 w-10" aria-hidden="true" />
+                      </div>
+                    )}
+                    <span className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-amber-500 text-xs font-black text-slate-950 shadow-lg">
+                      {site.orderInTrail}
                     </span>
-                    <h3 className="line-clamp-2 text-sm font-bold text-white transition-colors group-hover:text-amber-300">
-                      {site.name}
-                    </h3>
-                    <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-400">
-                      {site.shortDescription}
-                    </p>
                   </div>
 
-                  <div className="flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px] font-semibold text-amber-400">
-                    <span>Baca Narasi</span>
-                    <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                  <div className="flex flex-1 flex-col justify-between space-y-2 p-4">
+                    <div>
+                      <span className="mb-1 block text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                        Titik {site.orderInTrail} Ziarah
+                      </span>
+                      <h3 className="line-clamp-2 text-sm font-bold text-white transition-colors group-hover:text-amber-300">
+                        {site.name}
+                      </h3>
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-slate-400">
+                        {site.shortDescription}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between border-t border-slate-800/80 pt-2 text-[11px] font-semibold text-amber-400">
+                      <span>Baca Narasi</span>
+                      <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                    </div>
                   </div>
-                </div>
-              </Link>
-            ))}
+                </Link>
+              );
+            })}
           </div>
         ) : (
           <EmptyState
@@ -281,6 +285,9 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* ---------------- Evaluasi Pengguna (Marquee) ---------------- */}
+      <VillageReviewsMarquee heritageSites={heritageSites} commodities={commodities} />
     </div>
   );
 }

@@ -38,8 +38,11 @@ export default function HeritageSiteModal({
   const [videoUrl, setVideoUrl] = useState(initialData?.videoUrl ?? '');
 
   const initialImages = initialData?.galleryImages ?? [];
-  const [imageUrl, setImageUrl] = useState(initialImages[0] ?? '');
-  const [galleryImages, setGalleryImages] = useState<string[]>(initialImages.slice(1));
+  const resolvedCover = initialData?.imageUrl ?? initialImages[0] ?? '';
+  const [imageUrl, setImageUrl] = useState(resolvedCover);
+  const [galleryImages, setGalleryImages] = useState<string[]>(
+    resolvedCover ? initialImages.filter((url) => url !== resolvedCover) : initialImages
+  );
 
   const [status, setStatus] = useState<PublicationStatus>(initialData?.status ?? 'DRAFT');
 

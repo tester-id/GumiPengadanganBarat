@@ -144,14 +144,48 @@ export async function getProductionTrends(commodity?: string, group?: string): P
   }
 }
 
+function normalizeHeritageSite(site: HeritageSite): HeritageSite {
+  const imageUrl =
+    (typeof site.imageUrl === 'string' && site.imageUrl.trim() !== '' ? site.imageUrl.trim() : null) ??
+    (typeof (site as any).image_url === 'string' && (site as any).image_url.trim() !== ''
+      ? (site as any).image_url.trim()
+      : null);
+
+  const rawGallerySource = Array.isArray(site.galleryImages)
+    ? site.galleryImages
+    : Array.isArray((site as any).gallery_images)
+      ? (site as any).gallery_images
+      : [];
+
+  const gallery = rawGallerySource.filter(
+    (url: unknown): url is string => typeof url === 'string' && url.trim() !== ''
+  );
+
+  const galleryImages =
+    gallery.length > 0
+      ? imageUrl && !gallery.includes(imageUrl)
+        ? [imageUrl, ...gallery]
+        : gallery
+      : imageUrl
+        ? [imageUrl]
+        : [];
+
+  return {
+    ...site,
+    imageUrl: imageUrl ?? galleryImages[0] ?? null,
+    galleryImages,
+  };
+}
+
 /**
  * Fetch list of published heritage sites ordered chronologically.
  */
 export async function getPublishedHistories(): Promise<HeritageSite[]> {
   try {
-    return await fetchApi<HeritageSite[]>('/api/v1/histories', {
+    const sites = await fetchApi<HeritageSite[]>('/api/v1/histories', {
       next: { revalidate: 300 },
     });
+    return Array.isArray(sites) ? sites.map(normalizeHeritageSite) : [];
   } catch (error) {
     console.error('[api:getPublishedHistories] Error:', error);
     return [];
@@ -163,9 +197,10 @@ export async function getPublishedHistories(): Promise<HeritageSite[]> {
  */
 export async function getHistoryBySlug(slug: string): Promise<HeritageSite | null> {
   try {
-    return await fetchApi<HeritageSite>(`/api/v1/histories/${encodeURIComponent(slug)}`, {
+    const site = await fetchApi<HeritageSite>(`/api/v1/histories/${encodeURIComponent(slug)}`, {
       next: { revalidate: 300 },
     });
+    return site ? normalizeHeritageSite(site) : null;
   } catch (error) {
     console.error(`[api:getHistoryBySlug] Error for slug ${slug}:`, error);
     return null;
